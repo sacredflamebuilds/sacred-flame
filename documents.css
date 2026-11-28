@@ -112,6 +112,9 @@
 .fam-hestia { --accent: var(--hestia); --accent-ink: var(--hestia-ink); }
 .fam-hestia .signature { color: var(--hestia-ink); }
 
+.fam-demeter { --accent: var(--demeter); --accent-ink: var(--demeter-ink); border-width: 3px; }
+.fam-demeter .signature { color: var(--demeter-ink); }
+
 .fam-iris { --accent: var(--iris); --accent-ink: var(--iris-ink); }
 .fam-iris .masthead { border-bottom: 0; padding-bottom: 14px; background:
   linear-gradient(90deg, #b9473a 0 16.6%, #d9822b 16.6% 33.3%, #d8b437 33.3% 50%, #4f9a5b 50% 66.6%, #3f7fb5 66.6% 83.3%, #6e4f9a 83.3%) bottom / 100% 4px no-repeat; }

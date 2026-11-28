@@ -124,6 +124,8 @@ button[aria-pressed="true"] { background: var(--gold-light); color: var(--navy);
 .result.right .say { border-left-color: var(--treasury); }
 .result.right .say:first-child { font-weight: 700; }
 .result.wrong .say { border-left-style: dashed; }
+/* Solved destination puzzle: the one way on, full width under the success line (master v1.6). */
+button.show-destination { min-height: 56px; font-size: var(--step-1, 1.15rem); margin-top: 4px; }
 .hints { display: flex; flex-direction: column; gap: 8px; }
 .hint-label { flex-basis: 100%; margin: 0 0 4px !important; font-weight: 700; color: var(--hestia-ink); font-size: 0.85em; }
 .say.hint { flex-wrap: wrap; }

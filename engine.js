@@ -146,7 +146,7 @@
       return C.docs.filter((d) => set.has(d.id)).map((d) => d.id);
     }
     const isVisible = (s, id) => visibleDocIds(s).indexOf(id) >= 0;
-    function skippable(s, card) {
+    function baseSkippable(s, card) {
       if (card.essential === false && s.shortOnTime) return true;
       if (card.illustration && (C.illustrations || []).indexOf(card.illustration) < 0) return true; // optional art not drawn (A11, 6.2)
       if (card.paperSkippable && s.envelopeReadMode[card.paperSkippable] === 'paper' && !card.paperCue) return true;
@@ -154,12 +154,32 @@
     }
     // Real-world stops (content/stops.json): the stop card is the last card of its group that will be shown.
     // A card Short on time skips is never the stop card, so the stop moves to the card before it.
+    // Every card of a stop shows together on that one green screen, in order (master v1.6): the earlier
+    // shown cards are "joined" to the stop card, passed over by Next (their documents still release)
+    // and drawn above the stop card's own document.
     const STOPS = C.stops || [];
+    const groupOf = (id) => STOPS.find((cards) => cards.indexOf(id) >= 0) || null;
+    const shownInGroup = (s, g) => g.filter((cid) => cardById[cid] && !baseSkippable(s, cardById[cid]));
     function isStopCard(s, id) {
-      const g = STOPS.find((cards) => cards.indexOf(id) >= 0);
+      const g = groupOf(id);
       if (!g) return false;
-      const shown = g.filter((cid) => cardById[cid] && !skippable(s, cardById[cid]));
+      const shown = shownInGroup(s, g);
       return shown.length > 0 && shown[shown.length - 1] === id;
+    }
+    function isJoined(s, id) {
+      const g = groupOf(id);
+      if (!g || !cardById[id] || baseSkippable(s, cardById[id])) return false;
+      return !isStopCard(s, id);
+    }
+    function joinedCards(s, stopId) {
+      if (!isStopCard(s, stopId)) return [];
+      return shownInGroup(s, groupOf(stopId)).filter((cid) => cid !== stopId);
+    }
+    function skippable(s, card) { return baseSkippable(s, card) || isJoined(s, card.id); }
+    // A solved destination puzzle: its Next button reads "Show me where we're going" (master v1.6).
+    function isDestinationSolved(s, card) {
+      const p = card && card.puzzle && C.puzzles[card.puzzle];
+      return !!(p && p.destination && RESOLVED[puzzleState(s, card.puzzle).status]);
     }
     // On paper, a card that points at a physical item shows the cue instead of the document (IV.5).
     const showsPaperCue = (s, card) => !!(card.paperCue && card.paperSkippable && s.envelopeReadMode[card.paperSkippable] === 'paper');
@@ -450,7 +470,9 @@
       const n = start(s);
       ['suspectStatuses', 'suspectNotes', 'caseNotes', 'flaggedApolloMessageIds', 'evidenceNotes', 'inventory', 'cheeseNames'].forEach((k) => { n[k] = clone(s[k] || {}); });
       n.shortOnTime = !!s.shortOnTime;
-      const target = sceneId in firstIndexOfScene ? firstIndexOfScene[sceneId] : seq.length - 1;
+      let target = sceneId in firstIndexOfScene ? firstIndexOfScene[sceneId] : seq.length - 1;
+      // A scene that opens with a joined card lands on its stop's green screen, which shows that card too.
+      while (target < seq.length - 1 && isJoined(n, seq[target].card.id)) target++;
       let guard = 0;
       while (seqIndex(n) < target && guard++ < 5000) {
         const card = seq[seqIndex(n)].card;
@@ -514,7 +536,7 @@
     return {
       SCHEMA, seq, cardById, sceneById, docsById, firstIndexOfScene, seqIndexOfCard, COUNCIL, deskLetters,
       fresh, valid, upgrade, start, current, currentId, cardFor, sceneFor, chapterOf, seqIndex, visibleDocIds, isVisible,
-      skippable, isStopCard, showsPaperCue, puzzleState, canAdvance, cardReady,
+      skippable, isStopCard, isJoined, joinedCards, isDestinationSolved, showsPaperCue, puzzleState, canAdvance, cardReady,
       next, skip, canUnlock, FINALE_DOCS, chooseEnvelope, answer, choose, hint, override, norm,
       deskAvailable, deskOpen, deskLeave, deskLetterIds, toggleFlag, setEvidenceNote,
       boardAvailable, feastAvailable, setSuspect, setSuspectNote, caseNoteKeys, setCaseNote, setItem, setCheeseName,

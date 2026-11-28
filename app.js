@@ -3,8 +3,8 @@
 // (story text from the master, interface wording from interface.json). Documents render through
 // doc-render.js, the same templates as the printed pack.
 (function () {
-  const BUILD = "M4-2c62598";
-  const FILES = ["index.html", "tokens.css", "documents.css", "styles.css", "content.js", "art.js", "doc-render.js", "engine.js", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "atkinson-hyperlegible-latin-400-normal.woff2", "atkinson-hyperlegible-latin-700-normal.woff2", "cinzel-latin-400-normal.woff2", "cinzel-latin-700-normal.woff2", "illus-crime-scene.webp", "bg-olympus.webp", "picture-cheese.webp", "picture-envelopes.webp", "picture-feast.webp", "picture-garden-path.webp", "picture-gods-among-us.webp", "picture-hearth-doors.webp", "picture-morning-tea.webp", "picture-olympus-post.webp", "picture-provisions.webp", "picture-restoration.webp", "picture-strawberries.webp", "picture-visitor-permit.webp", "portrait-apollo.webp", "portrait-eris.webp", "portrait-hephaestus.webp", "portrait-hermes.webp", "portrait-hestia.webp", "portrait-iris.webp"];
+  const BUILD = "M4-b0a3c28";
+  const FILES = ["index.html", "tokens.css", "documents.css", "styles.css", "content.js", "art.js", "doc-render.js", "engine.js", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "atkinson-hyperlegible-latin-400-normal.woff2", "atkinson-hyperlegible-latin-700-normal.woff2", "cinzel-latin-400-normal.woff2", "cinzel-latin-700-normal.woff2", "illus-crime-scene.webp", "bg-olympus.webp", "picture-cheese.webp", "picture-envelopes.webp", "picture-feast.webp", "picture-garden-path.webp", "picture-hearth-doors.webp", "picture-morning-tea.webp", "picture-olympus-post.webp", "picture-provisions.webp", "picture-restoration.webp", "picture-strawberries.webp", "picture-visitor-permit.webp", "portrait-apollo.webp", "portrait-demeter.webp", "portrait-eris.webp", "portrait-hephaestus.webp", "portrait-hermes.webp", "portrait-hestia.webp", "portrait-iris.webp"];
   const CACHE = 'case001-' + BUILD;
   const C = window.CASE_CONTENT;
   const T = C.interface;
@@ -144,21 +144,6 @@
   const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/~~(.+?)~~/g, '<s>$1</s>');
   const btn = (label, onClick, attrs) => h('button', Object.assign({ type: 'button', on: { click: onClick } }, attrs || {}), label);
 
-  // The II.2 photo activity names an invented address (master v1.3). On screen it opens a new email so the
-  // family can play at sending their photos. Only addresses ending .olympus are linked; print never does this.
-  const PLAY_MAIL = /[a-z]+@[a-z]+[.]olympus\b/;
-  function linkPlayMail(el) {
-    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    const hits = [];
-    while (walk.nextNode()) if (PLAY_MAIL.test(walk.currentNode.nodeValue)) hits.push(walk.currentNode);
-    hits.forEach((node) => {
-      const m = node.nodeValue.match(PLAY_MAIL);
-      const addr = node.splitText(m.index);
-      addr.splitText(m[0].length);
-      addr.parentNode.replaceChild(h('a', { class: 'play-mail', href: 'mailto:' + m[0] }, m[0]), addr);
-    });
-    return el;
-  }
   // The five who can enter the chamber: portraits with names, board order, equal size (session 11 item 4).
   // Names come from the board; no other words. Used under Hestia's "Only five" sentence and atop the board.
   function lineUp() {
@@ -176,7 +161,7 @@
   }
   function docEl(doc, opts) {
     const md = E.docMd(state, doc);
-    const el = linkPlayMail(D.renderDocument(doc, Object.assign({ optionalLabel: null, artLabels: T.art || {}, mdOverride: md, portraitNames: T.portraitNames }, opts || {})));
+    const el = D.renderDocument(doc, Object.assign({ optionalLabel: null, artLabels: T.art || {}, mdOverride: md, portraitNames: T.portraitNames }, opts || {}));
     if (doc.id === 'statement-hermes' && T.labels.storyCattle) addStory(el, T.labels.storyCattle, T.labels.storyCattleText);
     return doc.id === 'case-rules' ? addLineUp(el) : el;
   }
@@ -414,8 +399,9 @@
   }
 
   // Everything on one card, live (the current card) or read back (Back, A8: rereading changes nothing).
-  function cardBody(card, live, onButton) {
+  function cardBody(card, live, onButton, opts) {
     const parts = [];
+    opts = opts || {};
     const transition = live && firstShow && ((docsById[card.doc] || {}).transition || card.transition);
     if (card.screen) {
       const doc = { id: card.screen, template: 'screen-title', md: C.screens[card.screen], essential: card.essential };
@@ -431,7 +417,7 @@
       parts.push(h('div', { class: 'cue big', role: 'status' }, h('p', null, T.paperCues[card.paperCue])));
     } else if (card.doc) {
       const d = docsById[card.doc];
-      parts.push(docEl(Object.assign({}, d, { essential: card.essential }), { context: 'case' }));
+      parts.push(docEl(Object.assign({}, d, { essential: card.essential }), { context: 'case', noPicture: !!opts.joined }));
     } else if (card.questions) {
       const qc = textCard(card.id, card.questions.map((q) => '- ' + q).join('\n'), { essential: card.essential });
       if (live) qc.querySelectorAll('li').forEach((li, i) => li.appendChild(answerBox(card.id + ':' + i, (state.caseNotes || {})[card.id + ':' + i])));
@@ -456,6 +442,9 @@
       else if (k === 'yes-no') parts.push(comparison(card, live));
       else if (k === 'map') parts.push(mapPuzzle(card, live));
       if (k === 'text' || k === 'choice' || k === 'yes-no' || k === 'map') parts.push(resultBlock(card));
+      // A solved destination puzzle: one wide button right under the success line (master v1.6).
+      if (live && opts.onDestination && E.isDestinationSolved(state, card) && !state.insert)
+        parts.push(btn(T.buttons.showDestination, opts.onDestination, { class: 'primary wide show-destination' }));
       parts.push(hintsBlock(card, live));
     }
     if (card.type === 'evidence-desk') parts.push(deskBlock(card, live));
@@ -474,11 +463,16 @@
     firstShow = key !== lastScreenKey;
     const forward = () => { if (Date.now() - ui.shownAt < SETTLE_MS) return; ui.back--; render(); };
     const onNext = live ? () => act((s) => E.next(s, id)) : forward;
-    const body = cardBody(card, live, card.buttonFrom ? onNext : null);
+    const destination = live && E.isDestinationSolved(state, card) && !state.insert && E.canAdvance(state);
+    const body = cardBody(card, live, card.buttonFrom ? onNext : null, { onDestination: destination ? onNext : null });
     body.setAttribute('data-card', id);
     // A card that sends the family to a real stop: its own colour and a map pin (session 11 item 1).
     const stop = E.isStopCard(state, id);
     if (stop) {
+      // Every card of the stop shows on this one green screen, in order, above the stop card (master v1.6).
+      // Joined cards are read only here; the stop's own picture is the only picture.
+      const joined = E.joinedCards(state, id).map((jid) => cardBody(E.cardFor(jid), false, null, { joined: true }));
+      joined.reverse().forEach((jb) => { while (jb.lastChild) body.insertBefore(jb.lastChild, body.firstChild); });
       body.classList.add('is-stop');
       body.insertBefore(h('div', { class: 'stop-pin', 'aria-hidden': 'true', html: PIN_ICON }), body.firstChild);
     }
@@ -493,7 +487,7 @@
       btn(T.buttons.back, back, { disabled: ui.back >= tr.length - 1 }),
       h('span', { class: 'spacer' }),
       skippable ? btn(T.buttons.skip, () => act((s) => E.skip(s, id))) : null,
-      (!card.buttonFrom && canNext) ? btn(label, onNext, { class: 'primary' + (stop && live ? ' stop-next' : '') }) : null);
+      (!card.buttonFrom && canNext && !destination) ? btn(label, onNext, { class: 'primary' + (stop && live ? ' stop-next' : '') }) : null);
     root.appendChild(nav);
     root.appendChild(tabs('case'));
     return key;

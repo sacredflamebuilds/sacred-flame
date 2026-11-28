@@ -27,6 +27,7 @@
     'inspection-report':   { family: 'bureau',      emblem: 'shield-bureau',         kind: 'record' },
     'journey-log':         { family: 'helios',      emblem: 'mark-cta-wheel',        kind: 'record' },
     'treasury-card':       { family: 'treasury',    emblem: 'mark-treasury',         kind: 'card' },
+    'demeter-note':        { family: 'demeter',     emblem: null,                    kind: 'note' },
     'screen-title':        { family: 'bureau',      emblem: 'shield-bureau',         kind: 'screen' }
   };
 
@@ -205,14 +206,13 @@
   // Decorative pictures (screen only, never print). Session 11 rule: any card may carry a picture,
   // but a picture must never show a clue or give an answer. A god's portrait heads what they write to Leo.
   const PORTRAIT_TEMPLATES = ['hestia-letter', 'eris-note', 'hermes-slip', 'apollo-letter', 'apollo-letter-dark',
-    'hephaestus-form', 'olympus-post-notice'];
+    'hephaestus-form', 'olympus-post-notice', 'demeter-note'];
   // Scene pictures by document. at: 'top' (first thing in the document) or 'greeting' (after the first two blocks).
   const SCENE_PICTURES = {
     'case-rules': { key: 'picture-hearth-doors', at: 'top' },
     'hestia-strawberries': { key: 'picture-strawberries' },
     'iris-e01': { key: 'picture-envelopes' },
     'hestia-morning-tea': { key: 'picture-morning-tea' },
-    'activity-gods-among-us': { key: 'picture-gods-among-us' },
     'hephaestus-permit': { key: 'picture-visitor-permit' },
     'iris-e02': { key: 'picture-envelopes' },
     'iris-e03': { key: 'picture-envelopes' },
@@ -280,7 +280,7 @@
       box.insertBefore(ef, box.children[x.after] || null);
     });
     placeSeal(box, doc);
-    const spec = opts.print ? null : SCENE_PICTURES[doc.id];
+    const spec = (opts.print || opts.noPicture) ? null : SCENE_PICTURES[doc.id];
     const sp = spec ? pictureImg(spec.key) : null;
     if (sp) box.insertBefore(h('figure', { class: 'scene-picture', 'aria-hidden': 'true' }, sp), box.children[spec.at === 'top' ? 0 : 2] || null);
     if (!opts.print && CRIME_SCENE_UNDER.indexOf(doc.id) >= 0) {
