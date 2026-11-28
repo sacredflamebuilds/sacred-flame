@@ -3,8 +3,8 @@
 // (story text from the master, interface wording from interface.json). Documents render through
 // doc-render.js, the same templates as the printed pack.
 (function () {
-  const BUILD = "M4-c70f22e";
-  const FILES = ["index.html", "tokens.css", "documents.css", "styles.css", "content.js", "art.js", "doc-render.js", "engine.js", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "atkinson-hyperlegible-latin-400-normal.woff2", "atkinson-hyperlegible-latin-700-normal.woff2", "cinzel-latin-400-normal.woff2", "cinzel-latin-700-normal.woff2", "illus-crime-scene.webp", "bg-olympus.webp", "picture-cheese.webp", "picture-feast.webp", "picture-morning-tea.webp", "picture-restoration.webp", "picture-strawberries.webp", "portrait-apollo.webp", "portrait-eris.webp", "portrait-hephaestus.webp", "portrait-hermes.webp", "portrait-hestia.webp", "portrait-iris.webp"];
+  const BUILD = "M4-05b8918";
+  const FILES = ["index.html", "tokens.css", "documents.css", "styles.css", "content.js", "art.js", "doc-render.js", "engine.js", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "atkinson-hyperlegible-latin-400-normal.woff2", "atkinson-hyperlegible-latin-700-normal.woff2", "cinzel-latin-400-normal.woff2", "cinzel-latin-700-normal.woff2", "illus-crime-scene.webp", "bg-olympus.webp", "picture-cheese.webp", "picture-envelopes.webp", "picture-feast.webp", "picture-garden-path.webp", "picture-gods-among-us.webp", "picture-hearth-doors.webp", "picture-morning-tea.webp", "picture-olympus-post.webp", "picture-provisions.webp", "picture-restoration.webp", "picture-strawberries.webp", "picture-visitor-permit.webp", "portrait-apollo.webp", "portrait-eris.webp", "portrait-hephaestus.webp", "portrait-hermes.webp", "portrait-hestia.webp", "portrait-iris.webp"];
   const CACHE = 'case001-' + BUILD;
   const C = window.CASE_CONTENT;
   const T = C.interface;
@@ -141,9 +141,40 @@
   const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/~~(.+?)~~/g, '<s>$1</s>');
   const btn = (label, onClick, attrs) => h('button', Object.assign({ type: 'button', on: { click: onClick } }, attrs || {}), label);
 
+  // The II.2 photo activity names an invented address (master v1.3). On screen it opens a new email so the
+  // family can play at sending their photos. Only addresses ending .olympus are linked; print never does this.
+  const PLAY_MAIL = /[a-z]+@[a-z]+[.]olympus\b/;
+  function linkPlayMail(el) {
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const hits = [];
+    while (walk.nextNode()) if (PLAY_MAIL.test(walk.currentNode.nodeValue)) hits.push(walk.currentNode);
+    hits.forEach((node) => {
+      const m = node.nodeValue.match(PLAY_MAIL);
+      const addr = node.splitText(m.index);
+      addr.splitText(m[0].length);
+      addr.parentNode.replaceChild(h('a', { class: 'play-mail', href: 'mailto:' + m[0] }, m[0]), addr);
+    });
+    return el;
+  }
+  // The five who can enter the chamber: portraits with names, board order, equal size (session 11 item 4).
+  // Names come from the board; no other words. Used under Hestia's "Only five" sentence and atop the board.
+  function lineUp() {
+    const b = C.board;
+    if (!b.order.every((g) => ART()['portrait-' + g])) return null;
+    return h('ul', { class: 'line-up' }, b.order.map((g) => h('li', { 'data-god': g },
+      h('span', { class: 'portrait', 'aria-hidden': 'true' }, D.pictureImg('portrait-' + g)),
+      h('span', { class: 'line-up-name' }, b.names[g]))));
+  }
+  function addLineUp(el) {
+    const p = Array.from(el.querySelectorAll('.md > p')).find((x) => /^Only five of us can enter/.test(x.textContent));
+    const lu = p ? lineUp() : null;
+    if (lu) p.parentNode.insertBefore(lu, p.nextSibling);
+    return el;
+  }
   function docEl(doc, opts) {
     const md = E.docMd(state, doc);
-    return D.renderDocument(doc, Object.assign({ optionalLabel: T.labels.optional, artLabels: T.art || {}, mdOverride: md, portraitNames: T.portraitNames }, opts || {}));
+    const el = linkPlayMail(D.renderDocument(doc, Object.assign({ optionalLabel: T.labels.optional, artLabels: T.art || {}, mdOverride: md, portraitNames: T.portraitNames }, opts || {})));
+    return doc.id === 'case-rules' ? addLineUp(el) : el;
   }
   // Text stored on a card (not a document): rendered in the same template family, no words added.
   function textCard(id, md, opts) {
@@ -163,6 +194,7 @@
     return box;
   }
 
+  const PIN_ICON = '<svg viewBox="0 0 24 24" focusable="false"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.6A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.2z"/></svg>';
   const LOCK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3H9z"/></svg>';
 
   function topbar(showProgress) {
@@ -232,8 +264,11 @@
       box.appendChild(item);
     }
     if (live && ps.hintLevel < p.hints.length) {
-      box.appendChild(btn(T.buttons.askHestia + (ps.hintLevel ? ' · ' + fmt(T.labels.hintOf, { n: ps.hintLevel + 1 }) : ''),
-        () => act((s) => E.hint(s, card.id), { keepBack: true, noSettle: true })));
+      // Bigger and marked with Hestia's flame so Leo notices it (session 11 item 7). Same words.
+      const ask = btn(T.buttons.askHestia + (ps.hintLevel ? ' · ' + fmt(T.labels.hintOf, { n: ps.hintLevel + 1 }) : ''),
+        () => act((s) => E.hint(s, card.id), { keepBack: true, noSettle: true }), { class: 'ask-hestia' });
+      if (ART()['mark-hestia']) ask.insertBefore(h('span', { class: 'ask-mark', 'aria-hidden': 'true', html: ART()['mark-hestia'] }), ask.firstChild);
+      box.appendChild(ask);
     }
     return box;
   }
@@ -353,6 +388,7 @@
       const d = docsById[card.doc];
       parts.push(docEl(Object.assign({}, d, { essential: card.essential }), { context: 'case' }));
     } else if (card.questions) {
+      parts.push(h('p', { class: 'cue' }, T.labels.answerAloud));
       parts.push(textCard(card.id, card.questions.map((q) => '- ' + q).join('\n'), { essential: card.essential }));
     } else if (card.action === 'open-board') {
       parts.push(textCard(card.id, C.board.prompt + '\n\n' + C.board.footer, { essential: card.essential }));
@@ -393,17 +429,24 @@
     const onNext = live ? () => act((s) => E.next(s, id)) : forward;
     const body = cardBody(card, live, card.buttonFrom ? onNext : null);
     body.setAttribute('data-card', id);
+    // A card that sends the family to a real stop: its own colour and a map pin (session 11 item 1).
+    const stop = E.isStopCard(state, id);
+    if (stop) {
+      body.classList.add('is-stop');
+      body.insertBefore(h('div', { class: 'stop-pin', 'aria-hidden': 'true', html: PIN_ICON }), body.firstChild);
+    }
     root.appendChild(topbar(true));
     root.appendChild(h('main', { class: 'main', tabindex: '-1' }, body,
       saveError ? h('p', { class: 'msg bad', role: 'alert' }, saveError) : null));
     const canNext = live ? E.canAdvance(state) : true;
-    const label = card.advance === 'continue' ? T.buttons.continue : T.buttons.next;
-    const skippable = live && card.essential === false && !state.insert;
+    const label = (stop && live) ? T.buttons.backFromStop : (card.advance === 'continue' ? T.buttons.continue : T.buttons.next);
+    // On a stop card the one button moves on; an optional activity there is simply not done.
+    const skippable = live && card.essential === false && !state.insert && !stop;
     const nav = h('div', { class: 'cardnav' },
       btn(T.buttons.back, back, { disabled: ui.back >= tr.length - 1 }),
       h('span', { class: 'spacer' }),
       skippable ? btn(T.buttons.skip, () => act((s) => E.skip(s, id))) : null,
-      (!card.buttonFrom && canNext) ? btn(label, onNext, { class: 'primary' }) : null);
+      (!card.buttonFrom && canNext) ? btn(label, onNext, { class: 'primary' + (stop && live ? ' stop-next' : '') }) : null);
     root.appendChild(nav);
     root.appendChild(tabs('case'));
     return key;
@@ -453,7 +496,7 @@
   function saveQuiet(n) { if (!n) return false; const ok = commit(n); return ok; }
   function renderBoard() {
     const b = C.board;
-    const box = h('div', { class: 'board' }, h('h1', { class: 'screen-title' }, T.nav.board), h('p', { class: 'board-prompt' }, b.prompt));
+    const box = h('div', { class: 'board' }, h('h1', { class: 'screen-title' }, T.nav.board), lineUp(), h('p', { class: 'board-prompt' }, b.prompt));
     b.order.forEach((god) => {
       const cur = state.suspectStatuses[god] || (b.statuses.find((x) => x.default) || b.statuses[0]).id;
       const link = b.statementLinks[god];

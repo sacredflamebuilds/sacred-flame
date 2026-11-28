@@ -33,6 +33,12 @@
   --cream: #fbf3e6;
   --cream-2: #f5ecd9;
 
+  /* Stop cards (session 12): eucalyptus frame, pale leaf paper. Ink on paper 15.4:1; white on button 8.8:1. */
+  --eucalyptus: #3f6b55;
+  --eucalyptus-edge: #5d8a72;
+  --eucalyptus-paper: #eef4ec;
+  --eucalyptus-button: #2c5240;
+
   /* Ink on paper */
   --ink: #1f1a14;          /* 15.7:1 on cream */
   --ink-soft: #4a4136;     /* secondary text on cream, 9.3:1 */

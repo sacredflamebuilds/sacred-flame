@@ -151,6 +151,15 @@
       if (card.paperSkippable && s.envelopeReadMode[card.paperSkippable] === 'paper' && !card.paperCue) return true;
       return false;
     }
+    // Real-world stops (content/stops.json): the stop card is the last card of its group that will be shown.
+    // A card Short on time skips is never the stop card, so the stop moves to the card before it.
+    const STOPS = C.stops || [];
+    function isStopCard(s, id) {
+      const g = STOPS.find((cards) => cards.indexOf(id) >= 0);
+      if (!g) return false;
+      const shown = g.filter((cid) => cardById[cid] && !skippable(s, cardById[cid]));
+      return shown.length > 0 && shown[shown.length - 1] === id;
+    }
     // On paper, a card that points at a physical item shows the cue instead of the document (IV.5).
     const showsPaperCue = (s, card) => !!(card.paperCue && card.paperSkippable && s.envelopeReadMode[card.paperSkippable] === 'paper');
     function puzzleState(s, sid) { return s.puzzleStates[sid] || { status: 'unsolved', hintLevel: 0, attemptCount: 0, lastResponse: null, lastResult: null }; }
@@ -485,7 +494,7 @@
     return {
       SCHEMA, seq, cardById, sceneById, docsById, firstIndexOfScene, seqIndexOfCard, COUNCIL, deskLetters,
       fresh, valid, upgrade, start, current, currentId, cardFor, sceneFor, chapterOf, seqIndex, visibleDocIds, isVisible,
-      skippable, showsPaperCue, puzzleState, canAdvance, cardReady,
+      skippable, isStopCard, showsPaperCue, puzzleState, canAdvance, cardReady,
       next, skip, canUnlock, FINALE_DOCS, chooseEnvelope, answer, choose, hint, override, norm,
       deskAvailable, deskOpen, deskLeave, deskLetterIds, toggleFlag, setEvidenceNote,
       boardAvailable, feastAvailable, setSuspect, setSuspectNote, setItem, setCheeseName,

@@ -249,3 +249,30 @@ button[aria-pressed="true"] { background: var(--gold-light); color: var(--navy);
 .title-backdrop .backdrop-pic { position: absolute; inset: 0; z-index: 0; }
 .title-backdrop .backdrop-pic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 70%; }
 .title-backdrop > .doc { position: relative; z-index: 1; margin: 0; }
+.play-mail { color: var(--iris-ink); font-weight: 700; text-decoration: underline; overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- session 12: stops, line-up, Ask Hestia
+   Stop cards send the family to a real place: eucalyptus green frame and paper, a map pin, the stop's
+   picture, and the button "We're back. Continue the case." Text stays near-black ink (15.4:1). */
+.card.is-stop { background: var(--eucalyptus); border-radius: calc(var(--radius-doc) + 6px); padding: 10px 8px 8px; gap: 10px; }
+.card.is-stop .doc { background: var(--eucalyptus-paper); border-color: var(--eucalyptus-edge);
+  box-shadow: inset 0 0 0 4px var(--eucalyptus-paper), inset 0 0 0 5px var(--eucalyptus-edge); }
+.stop-pin { align-self: center; width: 46px; height: 46px; color: var(--eucalyptus-paper); }
+.stop-pin svg { width: 100%; height: 100%; display: block; }
+.cardnav button.stop-next { background: var(--eucalyptus-button); color: #ffffff; border-color: var(--eucalyptus-paper); line-height: 1.25; }
+
+/* The five who can enter the chamber, board order, equal size. */
+.line-up, .doc ul.line-up { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 0; margin: 4px 0 16px; }
+.line-up li { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.line-up .portrait { width: 100%; max-width: 64px; aspect-ratio: 1 / 1; height: auto; }
+.line-up-name { font-family: var(--font-body); font-weight: 700; font-size: clamp(10px, 2.7vw, 12px); line-height: 1.15; text-align: center; color: var(--ink); max-width: 100%; }
+.board .line-up { background: var(--cream); border-radius: var(--radius-doc); padding: 10px 6px; }
+
+/* Ask Hestia: big, flame-marked, hard to miss on puzzle cards. */
+button.ask-hestia { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 62px;
+  font-size: 1.15em; font-weight: 700; background: var(--cream); color: var(--hestia-ink); border: 3px solid var(--hestia); border-radius: 12px; }
+.ask-mark { width: 32px; height: 32px; flex: 0 0 32px; display: block; }
+.ask-mark svg { width: 100%; height: 100%; display: block; }
+
+/* F01 picture under Apollo's letters */
+.illus.under-letter { margin: 14px 0 0; }

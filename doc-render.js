@@ -202,13 +202,32 @@
   // Where an illustration sits: after this many top-level blocks (masthead included). Default: end.
   const ILLUS_AFTER = { 'crime-scene': 3, 'lanterns-catalogue': 1, 'lantern-inspection': 1 };
 
-  // Decorative pictures (screen only, never print, never on evidence). A god's portrait heads what they
-  // write to Leo themselves; records and evidence stay picture-free so no file looks favoured.
+  // Decorative pictures (screen only, never print). Session 11 rule: any card may carry a picture,
+  // but a picture must never show a clue or give an answer. A god's portrait heads what they write to Leo.
   const PORTRAIT_TEMPLATES = ['hestia-letter', 'eris-note', 'hermes-slip', 'apollo-letter', 'apollo-letter-dark',
     'hephaestus-form', 'olympus-post-notice'];
-  // Scene pictures on Hestia's food and journey letters only: nothing about the theft. Placed after the greeting.
-  const SCENE_PICTURES = { 'hestia-strawberries': 'picture-strawberries', 'hestia-morning-tea': 'picture-morning-tea',
-    'hestia-cheese': 'picture-cheese', 'hestia-feast': 'picture-feast', 'hestia-farewell': 'bg-olympus' };
+  // Scene pictures by document. at: 'top' (first thing in the document) or 'greeting' (after the first two blocks).
+  const SCENE_PICTURES = {
+    'case-rules': { key: 'picture-hearth-doors', at: 'top' },
+    'hestia-strawberries': { key: 'picture-strawberries' },
+    'iris-e01': { key: 'picture-envelopes' },
+    'hestia-morning-tea': { key: 'picture-morning-tea' },
+    'activity-gods-among-us': { key: 'picture-gods-among-us' },
+    'hephaestus-permit': { key: 'picture-visitor-permit' },
+    'iris-e02': { key: 'picture-envelopes' },
+    'iris-e03': { key: 'picture-envelopes' },
+    'treasury-card': { key: 'picture-cheese' },
+    'iris-postal': { key: 'picture-olympus-post' },
+    'hestia-provisions': { key: 'picture-provisions' },
+    'hestia-destination': { key: 'picture-garden-path' },
+    'hestia-feast': { key: 'picture-feast' },
+    'iris-e04': { key: 'picture-envelopes' },
+    'iris-final': { key: 'picture-envelopes' },
+    'hestia-farewell': { key: 'bg-olympus' }
+  };
+  // The F01 crime scene picture (same picture and A/B/C labels) under every Apollo letter to Leo. All four,
+  // so the picture never marks which letters hold a slip (master I.7, III.6; session 12).
+  const CRIME_SCENE_UNDER = ['apollo-letter-1', 'apollo-letter-2', 'apollo-letter-3', 'apollo-letter-4'];
   function pictureImg(key, cls) {
     const raw = ART()[key];
     if (!raw) return null;
@@ -261,8 +280,13 @@
       box.insertBefore(ef, box.children[x.after] || null);
     });
     placeSeal(box, doc);
-    const sp = opts.print ? null : pictureImg(SCENE_PICTURES[doc.id]);
-    if (sp) box.insertBefore(h('figure', { class: 'scene-picture', 'aria-hidden': 'true' }, sp), box.children[2] || null);
+    const spec = opts.print ? null : SCENE_PICTURES[doc.id];
+    const sp = spec ? pictureImg(spec.key) : null;
+    if (sp) box.insertBefore(h('figure', { class: 'scene-picture', 'aria-hidden': 'true' }, sp), box.children[spec.at === 'top' ? 0 : 2] || null);
+    if (!opts.print && CRIME_SCENE_UNDER.indexOf(doc.id) >= 0) {
+      const cs = illustration({ illustration: 'crime-scene' }, opts.artLabels);
+      if (cs) { cs.classList.add('under-letter'); box.appendChild(cs); }
+    }
     article.appendChild(box);
     if (opts.sceneId && opts.print) article.appendChild(h('footer', { class: 'scene-id' }, opts.sceneId));
     return article;
@@ -356,5 +380,5 @@
     return fig;
   }
 
-  window.Case001Docs = { TEMPLATES, renderMd, renderDocument, timelineSvg, mapSvg, h, pictureImg };
+  window.Case001Docs = { TEMPLATES, renderMd, renderDocument, timelineSvg, mapSvg, h, pictureImg, SCENE_PICTURES, CRIME_SCENE_UNDER };
 })();
