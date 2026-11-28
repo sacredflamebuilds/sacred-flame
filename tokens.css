@@ -1,0 +1,85 @@
+/* Case 001 design tokens (plan 5.2, 5.3, 6.1 step 1).
+   One file for screen and print. Text colours are only ever ink-on-cream or light-on-navy;
+   character colours tint borders, mastheads and emblems only. Contrast is checked by tests/test_design.py. */
+
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  src: url("atkinson-hyperlegible-latin-400-normal.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  src: url("atkinson-hyperlegible-latin-700-normal.woff2") format("woff2");
+  font-weight: 700; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Cinzel";
+  src: url("cinzel-latin-400-normal.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Cinzel";
+  src: url("cinzel-latin-700-normal.woff2") format("woff2");
+  font-weight: 700; font-style: normal; font-display: swap;
+}
+
+:root {
+  /* Bureau chrome */
+  --navy: #142638;
+  --navy-2: #172a3b;
+  --navy-3: #22384d;
+  --gold-light: #d7bb81;   /* text on navy: 8.3:1 */
+  --gold: #b99a54;         /* accents on navy; borders and seals only on cream */
+  --cream: #fbf3e6;
+  --cream-2: #f5ecd9;
+
+  /* Ink on paper */
+  --ink: #1f1a14;          /* 15.7:1 on cream */
+  --ink-soft: #4a4136;     /* secondary text on cream, 9.3:1 */
+  --bronze: #6b5a2e;       /* gold-toned headings on cream, 6.1:1 */
+  --rule: #cdbb94;         /* ruled lines, never text */
+
+  /* Character tints: borders, mastheads and emblems only (plan 5.2) */
+  --hestia: #b5563a;       /* terracotta */
+  --hestia-ink: #7f3720;   /* masthead text on cream */
+  --iris: #6f9cc4;         /* pale postal blue */
+  --iris-ink: #1f4a72;
+  --apollo: #b99a54;       /* ivory and gold */
+  --apollo-ink: #6b5a2e;
+  --apollo-dark: #2a2015;  /* burnished presentation after the reveal */
+  --apollo-dark-2: #3a2c1a;
+  --apollo-dark-ink: #f3e6c8;
+  --eris: #9b7fc4;         /* lavender */
+  --eris-ink: #4e2f7a;
+  --hermes: #3f6f9f;       /* courier blue */
+  --hermes-earth: #8a6a45;
+  --hermes-ink: #24476b;
+  --hephaestus: #6d7378;   /* workshop grey */
+  --hephaestus-ink: #33383c;
+  --helios: #8c6d2c;       /* bronze */
+  --helios-ink: #5a4519;
+  --treasury: #3e6b4f;
+  --treasury-ink: #234431;
+
+  /* Type (plan 5.3) */
+  --font-body: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: "Cinzel", "Times New Roman", Georgia, serif;
+  --body-size: 18px;       /* Small 16, Medium 18, Large 21 */
+  --line: 1.5;
+  --step-1: 1.15em;
+  --step-2: 1.35em;
+  --step-3: 1.7em;
+  --masthead-size: 0.82em;
+
+  /* Space and shape */
+  --gap: 8px;
+  --pad-doc: 20px;
+  --radius-doc: 6px;
+  --radius-btn: 10px;
+  --border-doc: 2px;
+  --touch: 48px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+.size-small { --body-size: 16px; }
+.size-medium { --body-size: 18px; }
+.size-large { --body-size: 21px; }

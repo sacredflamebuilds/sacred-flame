@@ -2,8 +2,8 @@
 // Case 001 service worker. Plan 4.2: whole file list cached in one
 // all-or-nothing step, cache first, page loads fall back to index.html,
 // a new version waits until the next launch.
-const BUILD = "M1-69e7769";
-const FILES = ["index.html", "styles.css", "app.js", "content.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
+const BUILD = "M4-c70f22e";
+const FILES = ["index.html", "tokens.css", "documents.css", "styles.css", "content.js", "art.js", "doc-render.js", "engine.js", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "atkinson-hyperlegible-latin-400-normal.woff2", "atkinson-hyperlegible-latin-700-normal.woff2", "cinzel-latin-400-normal.woff2", "cinzel-latin-700-normal.woff2", "illus-crime-scene.webp", "bg-olympus.webp", "picture-cheese.webp", "picture-feast.webp", "picture-morning-tea.webp", "picture-restoration.webp", "picture-strawberries.webp", "portrait-apollo.webp", "portrait-eris.webp", "portrait-hephaestus.webp", "portrait-hermes.webp", "portrait-hestia.webp", "portrait-iris.webp"];
 const PREFIX = 'case001-';
 const CACHE = PREFIX + BUILD;
 

@@ -1,15 +1,15 @@
 'use strict';
-// Case 001 · M1 offline skeleton.
-// Setup and standby, saved progress with a last-good copy, PIN and recovery code,
-// parent controls shell with Return to investigator and auto-lock, offline check,
-// and the first three scenes in play order. Wording comes from content.js only.
+// Case 001 · M4 full app. Screens only: every rule lives in engine.js, every word in content.js
+// (story text from the master, interface wording from interface.json). Documents render through
+// doc-render.js, the same templates as the printed pack.
 (function () {
-  const BUILD = "M1-69e7769";
-  const FILES = ["index.html", "styles.css", "app.js", "content.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
+  const BUILD = "M4-c70f22e";
+  const FILES = ["index.html", "tokens.css", "documents.css", "styles.css", "content.js", "art.js", "doc-render.js", "engine.js", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "atkinson-hyperlegible-latin-400-normal.woff2", "atkinson-hyperlegible-latin-700-normal.woff2", "cinzel-latin-400-normal.woff2", "cinzel-latin-700-normal.woff2", "illus-crime-scene.webp", "bg-olympus.webp", "picture-cheese.webp", "picture-feast.webp", "picture-morning-tea.webp", "picture-restoration.webp", "picture-strawberries.webp", "portrait-apollo.webp", "portrait-eris.webp", "portrait-hephaestus.webp", "portrait-hermes.webp", "portrait-hestia.webp", "portrait-iris.webp"];
   const CACHE = 'case001-' + BUILD;
   const C = window.CASE_CONTENT;
   const T = C.interface;
-  const SCHEMA = 1;
+  const E = window.Case001Engine.create(C);
+  const D = window.Case001Docs;
   const KEY = {
     progress: 'case001.progress',
     good: 'case001.progress.lastgood',
@@ -19,36 +19,11 @@
   const IDLE_MS = 120000;
   const SETTLE_MS = 400; // a tap on a card shown less than this long ago is the tail of a double tap
   const root = document.getElementById('root');
-
-  // ------------------------------------------------------------------ content index
-  const docsById = {};
-  C.docs.forEach((d) => { docsById[d.id] = d; });
-  const sceneById = {};
-  C.scenes.forEach((s) => { sceneById[s.id] = s; });
-  const seq = [];
-  C.playOrder.forEach((sid) => {
-    sceneById[sid].cards.forEach((card, i) => seq.push({ sceneId: sid, cardIndex: i, card }));
-  });
-  const seqIndexOf = (pos) => (pos ? seq.findIndex((x) => x.sceneId === pos.sceneId && x.cardIndex === pos.cardIndex) : -1);
-  const posOf = (i) => ({ sceneId: seq[i].sceneId, cardIndex: seq[i].cardIndex });
-
-  function releasesAt(i) {
-    const x = seq[i];
-    const out = [];
-    C.docs.forEach((d) => {
-      ((d.release && d.release.anyOf) || []).forEach((ev) => {
-        if (ev.event === 'card-reached' && ev.card === x.card.id) out.push(d.id);
-        if (ev.event === 'scene-entered' && ev.scene === x.sceneId && x.cardIndex === 0) out.push(d.id);
-      });
-    });
-    return out;
-  }
-  function releasesUpTo(i) {
-    const s = new Set();
-    for (let j = 0; j <= i; j++) releasesAt(j).forEach((id) => s.add(id));
-    return Array.from(s);
-  }
+  const ART = () => window.CASE001_ART || {};
   const fmt = (s, vars) => String(s).replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? vars[k] : m));
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const sceneById = E.sceneById;
+  const docsById = E.docsById;
 
   // ------------------------------------------------------------------ storage
   const store = {
@@ -56,34 +31,10 @@
     set(k, v) { try { window.localStorage.setItem(k, v); return true; } catch (e) { return false; } },
     del(k) { try { window.localStorage.removeItem(k); return true; } catch (e) { return false; } }
   };
-
-  function freshState(prefs) {
-    return {
-      schemaVersion: SCHEMA, appVersion: BUILD, started: false,
-      position: null, visitedCardIds: [],
-      releasedItemIds: [], manualUnlockIds: [],
-      envelopeReadMode: {}, suspectStatuses: {}, suspectNotes: {},
-      puzzleStates: {}, flaggedApolloMessageIds: [], evidenceNotes: {},
-      deskStatus: 'available', inventory: {}, cheeseNames: [],
-      searchAuthorised: false,
-      finale: { stage: null, promptsOffered: [], branchesUsed: [], resolved: false, restored: false },
-      optionalSkipped: [], shortOnTime: false,
-      preferences: prefs || { picnicOverride: false, textSize: 'medium' },
-      persistGranted: null, saveSeq: 0
-    };
-  }
-  function validState(s) {
-    return !!s && typeof s === 'object' && s.schemaVersion === SCHEMA &&
-      typeof s.started === 'boolean' &&
-      Array.isArray(s.releasedItemIds) && Array.isArray(s.manualUnlockIds) && Array.isArray(s.visitedCardIds) &&
-      !!s.preferences && typeof s.preferences === 'object' &&
-      (s.position === null || (typeof s.position === 'object' && typeof s.position.sceneId === 'string' && Number.isInteger(s.position.cardIndex))) &&
-      (!s.started || seqIndexOf(s.position) >= 0);
-  }
-  // null = nothing stored, undefined = stored but unreadable
+  // null = nothing stored, undefined = stored but unreadable. Older saves are upgraded (plan 4.3).
   function parseState(raw) {
     if (raw === null) return null;
-    try { const s = JSON.parse(raw); if (validState(s)) return s; } catch (e) { /* unreadable */ }
+    try { const s = E.upgrade(JSON.parse(raw)); if (s) return s; } catch (e) { /* unreadable */ }
     return undefined;
   }
   function loadProgress() {
@@ -94,20 +45,21 @@
     if (p === undefined) store.set(KEY.damaged, rawP); // keep the damaged copy, never silently erase
     const g = parseState(rawG);
     if (g) return { state: g, status: 'recovered' };
-    if (rawP === null && rawG === null) return { state: freshState(), status: 'ok' };
-    return { state: freshState(), status: 'lost' };
+    if (rawP === null && rawG === null) return { state: E.fresh(), status: 'ok' };
+    return { state: E.fresh(), status: 'lost' };
   }
 
   const loaded = loadProgress();
   let state = loaded.state;
   let loadStatus = loaded.status; // ok | recovered | lost
   let saveError = null;
-  if (loadStatus === 'recovered') { store.set(KEY.progress, JSON.stringify(state)); }
-
-  const clone = (o) => JSON.parse(JSON.stringify(o));
+  if (loadStatus === 'recovered' || (loadStatus === 'ok' && store.get(KEY.progress) !== null && JSON.parse(store.get(KEY.progress)).schemaVersion !== E.SCHEMA)) {
+    store.set(KEY.progress, JSON.stringify(state));
+  }
 
   // One save holds the whole step: release, puzzle result or choice, plus the move (A22).
   function commit(next) {
+    if (!next) return false;
     next.saveSeq = (state.saveSeq || 0) + 1;
     next.appVersion = BUILD;
     const s = JSON.stringify(next);
@@ -120,6 +72,14 @@
     saveError = null;
     if (loadStatus === 'lost') loadStatus = 'ok';
     return true;
+  }
+  // A player action: apply, save, redraw. Ignores the tail of a double tap (A22).
+  function act(fn, opts) {
+    if (!(opts && opts.noSettle) && Date.now() - ui.shownAt < SETTLE_MS) return;
+    const n = fn(state);
+    if (!n) return;
+    if (commit(n)) { if (!(opts && opts.keepBack)) ui.back = 0; }
+    render();
   }
 
   // ------------------------------------------------------------------ PIN and recovery code
@@ -153,14 +113,15 @@
   const normCode = (s) => String(s).toUpperCase().replace(/[^A-Z0-9]/g, '');
   const pinHash = (salt, pin) => sha('pin:' + salt + ':' + pin);
   const codeHash = (salt, code) => sha('code:' + salt + ':' + normCode(code));
-  const isPin = (s) => /^\d{4}$/.test(s);
 
   // ------------------------------------------------------------------ UI state (memory only)
   const ui = {
-    mode: 'case',        // case | archive | doc | pin | parent
-    back: 0,             // how far Back has stepped from the current card (rereading only)
-    docId: null,
-    pinStage: 'pin',     // pin | recovery | newpin | newpin2
+    mode: 'case',        // case | archive | doc | board | feast | desk | pin | parent
+    back: 0,             // how far Back has stepped along the trail (rereading only, A8)
+    docId: null, docSection: null, docReturn: 'archive',
+    deskReturn: 'case',
+    timeline: false,
+    pinStage: 'pin',
     pinMsg: '',
     newPin: '',
     setupStep: lock && !lock.setupComplete ? 'offline' : 'pin',
@@ -169,58 +130,36 @@
     persist: null,
     restoreTarget: null,
     resetOpen: false,
+    flash: '',
     shownAt: 0,
     lastActivity: Date.now()
   };
 
   // ------------------------------------------------------------------ DOM helpers
-  function h(tag, attrs) {
-    const el = document.createElement(tag);
-    if (attrs) {
-      for (const k of Object.keys(attrs)) {
-        const v = attrs[k];
-        if (v === null || v === undefined || v === false) continue;
-        if (k === 'on') { for (const ev of Object.keys(v)) el.addEventListener(ev, v[ev]); }
-        else if (k === 'text') el.textContent = v;
-        else if (k === 'html') el.innerHTML = v;
-        else el.setAttribute(k, v === true ? '' : v);
-      }
-    }
-    for (let i = 2; i < arguments.length; i++) {
-      const c = arguments[i];
-      if (c === null || c === undefined || c === false) continue;
-      (Array.isArray(c) ? c : [c]).forEach((x) => { if (x) el.appendChild(typeof x === 'string' ? document.createTextNode(x) : x); });
-    }
-    return el;
-  }
+  const h = D.h;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/~~(.+?)~~/g, '<s>$1</s>');
+  const btn = (label, onClick, attrs) => h('button', Object.assign({ type: 'button', on: { click: onClick } }, attrs || {}), label);
 
-  // Tiny formatting subset (A15): bold, strikethrough, line break, heading, list, [BUTTON].
-  function renderMd(md, onButton) {
-    const box = h('div', { class: 'md' });
-    md.split(/\n[ \t]*\n/).forEach((block) => {
-      const lines = block.split('\n').map((l) => l.replace(/[ \t]+$/, ''));
-      if (lines.length === 1 && /^#{1,3} /.test(lines[0])) {
-        const lvl = lines[0].match(/^#+/)[0].length === 1 ? 'h2' : 'h3';
-        box.appendChild(h(lvl, { html: inline(lines[0].replace(/^#+ /, '')) }));
-        return;
-      }
-      if (lines.every((l) => /^- /.test(l))) {
-        box.appendChild(h('ul', null, lines.map((l) => h('li', { html: inline(l.slice(2)) }))));
-        return;
-      }
-      let para = [];
-      const flush = () => { if (para.length) { box.appendChild(h('p', { html: para.map(inline).join('<br>') })); para = []; } };
-      lines.forEach((l) => {
-        const m = l.match(/^\[([^\]]+)\]$/);
-        if (m) {
-          flush();
-          box.appendChild(h('button', { class: 'primary inline-action', type: 'button', on: { click: onButton } }, m[1]));
-        } else para.push(l);
-      });
-      flush();
-    });
+  function docEl(doc, opts) {
+    const md = E.docMd(state, doc);
+    return D.renderDocument(doc, Object.assign({ optionalLabel: T.labels.optional, artLabels: T.art || {}, mdOverride: md, portraitNames: T.portraitNames }, opts || {}));
+  }
+  // Text stored on a card (not a document): rendered in the same template family, no words added.
+  function textCard(id, md, opts) {
+    opts = opts || {};
+    const tpl = opts.speaker === 'hestia' ? 'hestia-letter' : 'screen-title';
+    return D.renderDocument({ id, template: tpl, md, essential: opts.essential }, { optionalLabel: T.labels.optional, onButton: opts.onButton });
+  }
+  // A line someone says inside a puzzle card (success, wrong answer, hint): text only, with the speaker's mark.
+  function lineEl(line, cls) {
+    const speaker = typeof line === 'object' && line ? line.speaker : null;
+    const text = typeof line === 'string' ? line : (line.md || line.text || '');
+    const box = h('div', { class: 'say ' + (cls || '') + (speaker ? ' say-' + speaker : '') });
+    if (speaker === 'hestia' && ART()['mark-hestia']) box.appendChild(h('span', { class: 'say-mark', 'aria-hidden': 'true', html: ART()['mark-hestia'] }));
+    const words = h('div', { class: 'say-words' });
+    text.split(/\n[ \t]*\n/).forEach((p) => words.appendChild(h('p', { html: inline(p).replace(/\n/g, '<br>') })));
+    box.appendChild(words);
     return box;
   }
 
@@ -229,25 +168,26 @@
   function topbar(showProgress) {
     let prog = null;
     if (showProgress && state.started) {
-      const ch = sceneById[seq[seqIndexOf(state.position)].sceneId].chapter;
-      prog = h('span', { class: 'progress' }, T.progress.chapter + ' ' + ch + ' ' + T.progress.of + ' ' + C.chapters[C.chapters.length - 1]);
+      prog = h('span', { class: 'progress' }, T.progress.chapter + ' ' + E.chapterOf(state) + ' ' + T.progress.of + ' ' + C.chapters[C.chapters.length - 1]);
     }
     return h('header', { class: 'topbar' },
-      h('span', { class: 'brand' }, T.appName),
+      h('span', { class: 'brand' }, h('span', { class: 'emblem', 'aria-hidden': 'true', html: ART()['shield-bureau'] || '' }), T.appName),
       prog,
       h('button', { class: 'lockbtn', type: 'button', 'aria-label': T.parent.title, html: LOCK_ICON, on: { click: openPin } }));
   }
 
+  function go(mode) { ui.mode = mode; ui.docId = null; if (mode !== 'case') ui.timeline = false; render(); }
   function tabs(active) {
-    const tab = (id, label) => h('button', {
-      type: 'button', 'aria-current': active === id ? 'page' : null,
-      on: { click: () => { ui.mode = id; ui.docId = null; render(); } }
-    }, label);
-    return h('nav', { class: 'tabs', 'aria-label': T.appName }, tab('case', T.nav.case), tab('archive', T.nav.archive));
+    const tab = (id, label) => h('button', { type: 'button', 'aria-current': active === id ? 'page' : null, on: { click: () => go(id) } }, label);
+    return h('nav', { class: 'tabs', 'aria-label': T.appName },
+      tab('case', T.nav.case), tab('archive', T.nav.archive),
+      E.boardAvailable(state) ? tab('board', T.nav.board) : null,
+      E.feastAvailable(state) ? tab('feast', T.nav.feast) : null);
   }
 
   // ------------------------------------------------------------------ render
   let lastScreenKey = '';
+  let firstShow = false;
   function render() {
     document.documentElement.className = 'size-' + ((state.preferences && state.preferences.textSize) || 'medium');
     root.textContent = '';
@@ -257,7 +197,10 @@
     else if (ui.mode === 'parent') { renderParent(); key = 'parent'; }
     else if (!state.started) { renderStandby(); key = 'standby'; }
     else if (ui.mode === 'archive') { renderArchive(); key = 'archive'; }
-    else if (ui.mode === 'doc') { renderDoc(); key = 'doc-' + ui.docId; }
+    else if (ui.mode === 'doc') { key = renderDoc(); }
+    else if (ui.mode === 'board' && E.boardAvailable(state)) { renderBoard(); key = 'board'; }
+    else if (ui.mode === 'feast' && E.feastAvailable(state)) { renderFeast(); key = 'feast'; }
+    else if (ui.mode === 'desk' && E.deskAvailable(state)) { renderDesk(); key = 'desk'; }
     else { ui.mode = 'case'; key = renderCase(); }
     if (key !== lastScreenKey) {
       lastScreenKey = key;
@@ -275,84 +218,326 @@
       h('div', { class: 'centre' }, h('h1', null, T.standby.title), h('p', null, T.standby.sub))));
   }
 
-  function currentIndex() { return seqIndexOf(state.position); }
+  // ------------------------------------------------------------------ the case: one card per screen
+  const envNumber = (env) => env.replace(/^E/, '');
+  function hintsBlock(card, live) {
+    if (C.askHestiaCards.indexOf(card.id) < 0) return null;
+    const p = C.puzzles[card.puzzle];
+    const ps = E.puzzleState(state, card.puzzle);
+    const box = h('section', { class: 'hints' });
+    for (let i = 0; i < ps.hintLevel; i++) {
+      const hint = p.hints[i];
+      const item = lineEl({ speaker: 'hestia', text: hint.text || hint }, 'hint');
+      item.insertBefore(h('p', { class: 'hint-label' }, fmt(T.labels.hintOf, { n: i + 1 })), item.firstChild);
+      box.appendChild(item);
+    }
+    if (live && ps.hintLevel < p.hints.length) {
+      box.appendChild(btn(T.buttons.askHestia + (ps.hintLevel ? ' · ' + fmt(T.labels.hintOf, { n: ps.hintLevel + 1 }) : ''),
+        () => act((s) => E.hint(s, card.id), { keepBack: true, noSettle: true })));
+    }
+    return box;
+  }
+  function resultBlock(card) {
+    const p = C.puzzles[card.puzzle];
+    const ps = E.puzzleState(state, card.puzzle);
+    if (ps.status === 'solved') return h('section', { class: 'result right', role: 'status' }, (p.success || []).map((l) => lineEl(l, 'success')));
+    if (ps.lastResult === 'wrong') return h('section', { class: 'result wrong', role: 'alert' }, lineEl(p.wrong, 'wrong'));
+    return null;
+  }
 
+  function textPuzzle(card, live) {
+    const ps = E.puzzleState(state, card.puzzle);
+    const out = [];
+    if (live && ps.status !== 'solved' && ps.status !== 'bypassed') {
+      const id = 'answer-' + card.puzzle.replace('.', '-');
+      const inp = h('input', { id, type: 'text', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'go', placeholder: T.labels.typeHere });
+      if (ps.lastResult === 'wrong' && ps.lastResponse) inp.value = ps.lastResponse;
+      const submit = () => act((s) => E.answer(s, card.id, inp.value), { noSettle: true });
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+      inp.addEventListener('focus', () => setTimeout(() => inp.scrollIntoView({ block: 'center' }), 300));
+      out.push(h('form', { class: 'answer', on: { submit: (e) => { e.preventDefault(); submit(); } } },
+        h('label', { for: id }, T.labels.yourAnswer), inp, h('button', { class: 'primary', type: 'submit' }, T.buttons.submit)));
+    }
+    return out;
+  }
+  function choicePuzzle(card, live) {
+    const p = C.puzzles[card.puzzle];
+    const ps = E.puzzleState(state, card.puzzle);
+    const open = live && ps.status !== 'solved' && ps.status !== 'bypassed';
+    // The catalogue sits one card back; keep it at hand while choosing (same document, folded).
+    const ref = state.envelopeReadMode && sceneById[E.sceneFor(card.id)].cards.filter((c) => c.doc && E.isVisible(state, c.doc)).map((c) => docsById[c.doc]);
+    return h('section', { class: 'choice' },
+      (ref || []).map((d) => h('details', { class: 'fold' }, h('summary', null, d.archiveTitle), docEl(d, { context: 'case' }))),
+      textCard(card.id + '-prompt', p.prompt),
+      h('div', { class: 'options' }, p.options.map((o) => h('button', {
+        type: 'button', class: 'option' + (ps.status === 'solved' && o.id === p.answer ? ' chosen' : ''), disabled: !open,
+        on: { click: () => act((s) => E.choose(s, card.id, o.id), { noSettle: true }) }
+      }, o.text))));
+  }
+  function comparison(card, live) {
+    const p = C.puzzles[card.puzzle];
+    const ps = E.puzzleState(state, card.puzzle);
+    const open = live && ps.status !== 'solved' && ps.status !== 'bypassed';
+    const box = h('section', { class: 'comparison' });
+    box.appendChild(textCard(card.id + '-prompt', p.prompt));
+    box.appendChild(h('div', { class: 'compare-box' }, p.comparison.map((c) => h('figure', { class: 'compare-line fam-' + c.speaker },
+      h('figcaption', null, docsById[c.source].archiveTitle), h('blockquote', { html: inline(c.text) })))));
+    card.docs.forEach((id) => box.appendChild(h('details', { class: 'fold' }, h('summary', null, docsById[id].archiveTitle), docEl(docsById[id], { context: 'case' }))));
+    const showTl = ui.timeline || ps.hintLevel >= 3;
+    if (showTl) box.appendChild(D.timelineSvg(p.timeline, T.art.timeline));
+    else box.appendChild(btn(T.buttons.timeline, () => { ui.timeline = true; render(); }));
+    if (open) box.appendChild(h('div', { class: 'row yesno' },
+      btn(T.buttons.yes, () => act((s) => E.choose(s, card.id, 'yes'), { noSettle: true })),
+      btn(T.buttons.no, () => act((s) => E.choose(s, card.id, 'no'), { noSettle: true }))));
+    return box;
+  }
+  function mapPuzzle(card, live) {
+    const p = C.puzzles[card.puzzle];
+    const ps = E.puzzleState(state, card.puzzle);
+    const open = live && ps.status !== 'solved' && ps.status !== 'bypassed';
+    const fig = D.mapSvg(p.options, p.landmarks, T.art.map);
+    if (open) {
+      fig.querySelectorAll('.map-loc').forEach((g) => {
+        g.addEventListener('click', () => act((s) => E.choose(s, card.id, g.getAttribute('data-option')), { noSettle: true }));
+      });
+      fig.classList.add('is-live');
+    }
+    return h('section', { class: 'map-puzzle' }, fig,
+      h('div', { class: 'options' }, p.options.map((o) => h('button', {
+        type: 'button', class: 'option' + (ps.status === 'solved' && o.id === p.answer ? ' chosen' : ''), disabled: !open,
+        on: { click: () => act((s) => E.choose(s, card.id, o.id), { noSettle: true }) }
+      }, o.text))));
+  }
+  function releaseBlock(card, live) {
+    const env = card.envelopeRelease;
+    const mode = state.envelopeReadMode[env];
+    const fin = env === 'FINAL';
+    if (!mode) {
+      if (!live) return null;
+      return h('div', { class: 'row release' },
+        btn(T.buttons.readOnPaper, () => act((s) => E.chooseEnvelope(s, card.id, 'paper'), { noSettle: true })),
+        btn(T.buttons.readHere, () => act((s) => E.chooseEnvelope(s, card.id, 'screen'), { noSettle: true }), { class: 'primary' }));
+    }
+    const n = envNumber(env);
+    const lines = mode === 'paper'
+      ? [fin ? T.paperCues['open-final'] : fmt(T.paperCues['open-envelope'], { n }), fin ? T.release.paperChosenFinal : fmt(T.release.paperChosen, { n })]
+      : [fin ? T.release.screenChosenFinal : fmt(T.release.screenChosen, { n })];
+    return h('div', { class: 'cue', role: 'status' }, lines.map((l) => h('p', null, l)));
+  }
+  function deskBlock(card, live) {
+    if (!live) return state.deskStatus === 'reviewed' ? h('p', { class: 'cue' }, T.labels.deskReviewed) : null;
+    return h('div', { class: 'stack desk-offer' },
+      btn(T.desk.review, () => { if (E.deskOpen(state)) commit(E.deskOpen(state)); ui.deskReturn = 'case'; go('desk'); }, { class: state.deskStatus === 'reviewed' ? '' : 'primary' }),
+      state.deskStatus === 'reviewed' ? h('p', { class: 'cue' }, T.labels.deskReviewed) : null,
+      btn(T.desk.verbal, () => act((s) => E.deskLeave(s, card.id, 'verbal'))),
+      state.deskStatus === 'reviewed' ? null : btn(T.desk.later, () => act((s) => E.deskLeave(s, card.id, 'later'))));
+  }
+
+  // Everything on one card, live (the current card) or read back (Back, A8: rereading changes nothing).
+  function cardBody(card, live, onButton) {
+    const parts = [];
+    const transition = live && firstShow && ((docsById[card.doc] || {}).transition || card.transition);
+    if (card.screen) {
+      const doc = { id: card.screen, template: 'screen-title', md: C.screens[card.screen], essential: card.essential };
+      const el = D.renderDocument(doc, { onButton, context: 'case' });
+      // Olympus behind the title card only (decorative, screen only).
+      const bg = card.screen === 'I.2-title' ? D.pictureImg('bg-olympus') : null;
+      parts.push(bg ? h('div', { class: 'title-backdrop' }, h('span', { class: 'backdrop-pic', 'aria-hidden': 'true' }, bg), el) : el);
+    } else if (card.illustration) {
+      // Wordless optional picture (A11). Only reached when the picture ships (engine skips it otherwise).
+      const img = D.pictureImg('picture-' + card.illustration);
+      if (img) parts.push(h('figure', { class: 'scene-picture card-picture', role: 'img', 'aria-label': (T.art || {})[card.illustration] || '' }, img));
+    } else if (card.doc && E.showsPaperCue(state, card)) {
+      parts.push(h('div', { class: 'cue big', role: 'status' }, h('p', null, T.paperCues[card.paperCue])));
+    } else if (card.doc) {
+      const d = docsById[card.doc];
+      parts.push(docEl(Object.assign({}, d, { essential: card.essential }), { context: 'case' }));
+    } else if (card.questions) {
+      parts.push(textCard(card.id, card.questions.map((q) => '- ' + q).join('\n'), { essential: card.essential }));
+    } else if (card.action === 'open-board') {
+      parts.push(textCard(card.id, C.board.prompt + '\n\n' + C.board.footer, { essential: card.essential }));
+      parts.push(btn(T.nav.board, () => go('board'), { class: 'wide' }));
+    } else if (card.promptKey) {
+      parts.push(textCard(card.id, '# ' + card.header + '\n\n' + card.text));
+    } else if (card.caseClosed) {
+      parts.push(h('section', { class: 'case-closed' }, h('h1', null, card.text), h('p', null, T.caseClosed.archiveOpen),
+        btn(T.nav.archive, () => go('archive'), { class: 'primary' })));
+    } else if (card.text) {
+      parts.push(textCard(card.id, card.text, { speaker: card.speaker, essential: card.essential }));
+    }
+    if (card.type === 'envelope-release') parts.push(releaseBlock(card, live));
+    if (card.puzzle && C.puzzles[card.puzzle]) {
+      const k = C.puzzles[card.puzzle].kind;
+      if (k === 'text') textPuzzle(card, live).forEach((x) => parts.push(x));
+      else if (k === 'choice') parts.push(choicePuzzle(card, live));
+      else if (k === 'yes-no') parts.push(comparison(card, live));
+      else if (k === 'map') parts.push(mapPuzzle(card, live));
+      if (k === 'text' || k === 'choice' || k === 'yes-no' || k === 'map') parts.push(resultBlock(card));
+      parts.push(hintsBlock(card, live));
+    }
+    if (card.type === 'evidence-desk') parts.push(deskBlock(card, live));
+    const wrap = h('div', { class: 'card' + (transition ? ' transition-' + transition : '') }, parts);
+    return wrap;
+  }
+
+  function trail() { return state.trail || []; }
   function renderCase() {
-    const i = currentIndex();
-    if (ui.back > i) ui.back = i;
-    const v = i - ui.back;
-    const x = seq[v];
-    const card = x.card;
-    const md = card.screen ? C.screens[card.screen] : docsById[card.doc].md;
-    const renderedId = card.id;
-    const doc = h('article', { class: 'doc', 'aria-label': x.sceneId },
-      card.essential === false ? h('span', { class: 'optional-tag' }, T.labels.optional) : null,
-      renderMd(md, () => next(renderedId)));
+    const tr = trail();
+    if (ui.back > tr.length - 1) ui.back = Math.max(0, tr.length - 1);
+    const live = ui.back === 0;
+    const id = live ? E.currentId(state) : tr[tr.length - 1 - ui.back];
+    const card = E.cardFor(id);
+    const key = 'case-' + id + '-' + ui.back;
+    firstShow = key !== lastScreenKey;
+    const forward = () => { if (Date.now() - ui.shownAt < SETTLE_MS) return; ui.back--; render(); };
+    const onNext = live ? () => act((s) => E.next(s, id)) : forward;
+    const body = cardBody(card, live, card.buttonFrom ? onNext : null);
+    body.setAttribute('data-card', id);
     root.appendChild(topbar(true));
-    root.appendChild(h('main', { class: 'main', tabindex: '-1' }, doc,
+    root.appendChild(h('main', { class: 'main', tabindex: '-1' }, body,
       saveError ? h('p', { class: 'msg bad', role: 'alert' }, saveError) : null));
-    const atEnd = v === seq.length - 1;
+    const canNext = live ? E.canAdvance(state) : true;
+    const label = card.advance === 'continue' ? T.buttons.continue : T.buttons.next;
+    const skippable = live && card.essential === false && !state.insert;
     const nav = h('div', { class: 'cardnav' },
-      h('button', { type: 'button', disabled: v === 0, on: { click: back } }, T.buttons.back),
+      btn(T.buttons.back, back, { disabled: ui.back >= tr.length - 1 }),
       h('span', { class: 'spacer' }),
-      (card.buttonFrom || atEnd) ? null : h('button', { class: 'primary', type: 'button', on: { click: () => next(renderedId) } }, T.buttons.next));
+      skippable ? btn(T.buttons.skip, () => act((s) => E.skip(s, id))) : null,
+      (!card.buttonFrom && canNext) ? btn(label, onNext, { class: 'primary' }) : null);
     root.appendChild(nav);
     root.appendChild(tabs('case'));
-    return 'case-' + renderedId;
+    return key;
   }
-
   function back() {
-    if (currentIndex() - ui.back > 0) { ui.back++; render(); }
+    if (ui.back < trail().length - 1) { ui.back++; render(); }
   }
 
-  function next(renderedId) {
-    if (Date.now() - ui.shownAt < SETTLE_MS) return; // second tap of a double tap lands on the new card: ignore
-    const i = currentIndex();
-    if (ui.back > 0) {
-      if (seq[i - ui.back].card.id !== renderedId) return;
-      ui.back--; render(); return;
-    }
-    if (seq[i].card.id !== renderedId || i + 1 >= seq.length) return;
-    const n = clone(state);
-    n.position = posOf(i + 1);
-    releasesAt(i + 1).forEach((id) => { if (n.releasedItemIds.indexOf(id) < 0) n.releasedItemIds.push(id); });
-    const cid = seq[i + 1].card.id;
-    if (n.visitedCardIds.indexOf(cid) < 0) n.visitedCardIds.push(cid);
-    commit(n);
-    render();
-  }
-
-  function visibleDocIds(s) {
-    const set = new Set(s.releasedItemIds.concat(s.manualUnlockIds));
-    return C.docs.filter((d) => set.has(d.id)).map((d) => d.id);
-  }
-
+  // ------------------------------------------------------------------ archive (A4: locked items never shown)
+  function openDoc(id, section, from) { ui.mode = 'doc'; ui.docId = id; ui.docSection = section; ui.docReturn = from || 'archive'; render(); }
   function renderArchive() {
-    const visible = visibleDocIds(state);
+    const visible = E.visibleDocIds(state);
     const box = h('div', { class: 'archive' });
+    if (E.deskAvailable(state)) box.appendChild(btn(T.desk.offer, () => { ui.deskReturn = 'archive'; if (E.deskOpen(state)) commit(E.deskOpen(state)); go('desk'); }, { class: 'wide desk-entry' }));
     C.sections.forEach((sec) => {
       const items = visible.filter((id) => (docsById[id].sections || []).indexOf(sec.id) >= 0);
-      if (!items.length) return; // locked items are not shown at all (A4)
+      if (!items.length) return;
       box.appendChild(h('h2', null, sec.label));
-      box.appendChild(h('ul', null, items.map((id) => h('li', null,
-        h('button', { type: 'button', on: { click: () => { ui.mode = 'doc'; ui.docId = id; render(); } } }, docsById[id].archiveTitle)))));
+      const list = items.map((id) => h('li', null, btn(docsById[id].archiveTitle, () => openDoc(id, sec.id))));
+      (sec.links || []).forEach((l) => { if (visible.indexOf(l.to) >= 0) list.push(h('li', null, btn(l.label, () => openDoc(l.to, sec.id)))); });
+      box.appendChild(h('ul', null, list));
     });
     root.appendChild(topbar(true));
     root.appendChild(h('main', { class: 'main', tabindex: '-1' }, box));
     root.appendChild(tabs('archive'));
   }
-
   function renderDoc() {
     const d = docsById[ui.docId];
-    if (!d || visibleDocIds(state).indexOf(d.id) < 0) { ui.mode = 'archive'; return renderArchive(); }
+    if (!d || !E.isVisible(state, d.id)) { ui.mode = 'archive'; renderArchive(); return 'archive'; }
+    const ret = ui.docReturn;
     root.appendChild(topbar(true));
-    root.appendChild(h('main', { class: 'main', tabindex: '-1' }, h('article', { class: 'doc' }, renderMd(d.md, () => {}))));
-    root.appendChild(h('div', { class: 'cardnav' },
-      h('button', { type: 'button', on: { click: () => { ui.mode = 'archive'; render(); } } }, T.buttons.close)));
-    root.appendChild(tabs('archive'));
+    root.appendChild(h('main', { class: 'main', tabindex: '-1' }, docEl(d, { context: ui.docSection })));
+    root.appendChild(h('div', { class: 'cardnav' }, btn(T.buttons.close, () => go(ret))));
+    root.appendChild(tabs(ret === 'board' ? 'board' : 'archive'));
+    return 'doc-' + ui.docId;
   }
 
-  // ------------------------------------------------------------------ offline check (plan 4.2)
+  // ------------------------------------------------------------------ suspect board (A13)
+  function noteEditor(id, value, onSave) {
+    const ta = h('textarea', { id, rows: '3', maxlength: '600', autocomplete: 'off', spellcheck: 'true' });
+    ta.value = value || '';
+    const saved = h('span', { class: 'saved', role: 'status' });
+    return h('div', { class: 'note' },
+      h('label', { for: id }, T.labels.noteFor), ta,
+      h('div', { class: 'row' }, btn(T.buttons.saveNote, () => { if (onSave(ta.value)) { saved.textContent = T.labels.noteSaved; } }), saved));
+  }
+  function saveQuiet(n) { if (!n) return false; const ok = commit(n); return ok; }
+  function renderBoard() {
+    const b = C.board;
+    const box = h('div', { class: 'board' }, h('h1', { class: 'screen-title' }, T.nav.board), h('p', { class: 'board-prompt' }, b.prompt));
+    b.order.forEach((god) => {
+      const cur = state.suspectStatuses[god] || (b.statuses.find((x) => x.default) || b.statuses[0]).id;
+      const link = b.statementLinks[god];
+      const card = h('article', { class: 'suspect', 'data-god': god },
+        h('div', { class: 'suspect-head' + (ART()['portrait-' + god] ? ' has-portrait' : '') },
+          ART()['portrait-' + god] ? h('span', { class: 'portrait', 'aria-hidden': 'true' }, D.pictureImg('portrait-' + god)) : null,
+          h('h2', null, b.names[god]), h('span', { class: 'suspect-mark', 'aria-hidden': 'true', html: ART()[b.symbols[god]] || '' })),
+        E.isVisible(state, link) ? btn(docsById[link].archiveTitle, () => openDoc(link, docsById[link].sections[0], 'board'), { class: 'link' }) : null,
+        h('div', { class: 'row status', role: 'group', 'aria-label': b.names[god] }, b.statuses.map((st) => h('button', {
+          type: 'button', 'aria-pressed': cur === st.id ? 'true' : 'false',
+          on: { click: () => { if (saveQuiet(E.setSuspect(state, god, st.id))) render(); } }
+        }, st.text))),
+        noteEditor('note-' + god, state.suspectNotes[god], (v) => saveQuiet(E.setSuspectNote(state, god, v))));
+      box.appendChild(card);
+    });
+    box.appendChild(h('p', { class: 'board-footer' }, b.footer));
+    box.appendChild(h('p', { class: 'small' }, T.labels.notesPrivate));
+    root.appendChild(topbar(true));
+    root.appendChild(h('main', { class: 'main', tabindex: '-1' }, box));
+    root.appendChild(tabs('board'));
+  }
+
+  // ------------------------------------------------------------------ Feast Inventory (never gates the case)
+  function renderFeast() {
+    const inv = C.inventory;
+    const box = h('div', { class: 'feast' }, h('h1', { class: 'screen-title' }, T.nav.feast));
+    if (E.isVisible(state, 'treasury-card')) {
+      box.appendChild(h('p', { class: 'treasury' }, h('span', { class: 'treasury-mark', 'aria-hidden': 'true', html: ART()['mark-treasury'] || '' }),
+        T.labels.treasury + ' ', h('strong', null, inv.treasury)));
+    }
+    const def = (inv.statuses.find((x) => x.default) || inv.statuses[0]).id;
+    inv.items.forEach((it) => {
+      const cur = state.inventory[it.id] || def;
+      const row = h('article', { class: 'item' + (it.optional ? ' is-optional' : '') });
+      if (it.nameEditable) {
+        const id = 'cheese-' + it.id;
+        const inp = h('input', { id, type: 'text', maxlength: '60', autocomplete: 'off', placeholder: it.text, 'aria-label': it.text });
+        inp.value = state.cheeseNames[it.id] || '';
+        inp.addEventListener('change', () => saveQuiet(E.setCheeseName(state, it.id, inp.value)));
+        row.appendChild(inp);
+      } else row.appendChild(h('h2', null, it.text));
+      if (it.optional) row.appendChild(h('span', { class: 'optional-tag' }, T.labels.optional));
+      row.appendChild(h('div', { class: 'row status', role: 'group', 'aria-label': it.text }, inv.statuses.map((st) => h('button', {
+        type: 'button', 'aria-pressed': cur === st.id ? 'true' : 'false',
+        on: { click: () => { if (saveQuiet(E.setItem(state, it.id, st.id))) render(); } }
+      }, st.text))));
+      box.appendChild(row);
+    });
+    root.appendChild(topbar(true));
+    root.appendChild(h('main', { class: 'main', tabindex: '-1' }, box));
+    root.appendChild(tabs('feast'));
+  }
+
+  // ------------------------------------------------------------------ evidence desk (IV.7, plan 5.5)
+  function pinnedFindings() {
+    const f01 = docsById['f01-report'];
+    // Plan 5.5: the three findings and the confidentiality sentence, as F01 states them.
+    const part = f01.md.split(/\n[ \t]*\n/).filter((b) => /^Unusual findings:|^[ABC]\. /.test(b) || /^\*\*I have not told/.test(b)).join('\n\n');
+    const det = h('details', { class: 'pinned', open: ui.pinnedOpen !== false },
+      h('summary', null, f01.archiveTitle),
+      D.renderDocument({ id: 'f01-pinned', template: 'bureau-report', md: part, essential: true }, {}));
+    det.addEventListener('toggle', () => { ui.pinnedOpen = det.open; });
+    return det;
+  }
+  function renderDesk() {
+    const box = h('div', { class: 'desk' }, h('h1', { class: 'screen-title' }, T.desk.offer), pinnedFindings());
+    E.deskLetterIds(state).forEach((id) => {
+      const flagged = state.flaggedApolloMessageIds.indexOf(id) >= 0;
+      box.appendChild(h('div', { class: 'desk-letter' + (flagged ? ' is-flagged' : '') },
+        docEl(docsById[id], { context: 'f02' }),
+        h('div', { class: 'row' }, h('button', {
+          type: 'button', 'aria-pressed': flagged ? 'true' : 'false', class: 'flag',
+          on: { click: () => { if (saveQuiet(E.toggleFlag(state, id))) render(); } }
+        }, flagged ? T.buttons.unflag : T.buttons.flag)),
+        noteEditor('desk-note-' + id, state.evidenceNotes[id], (v) => saveQuiet(E.setEvidenceNote(state, id, v)))));
+    });
+    box.appendChild(h('p', { class: 'small' }, T.labels.notesPrivate));
+    const ret = ui.deskReturn;
+    root.appendChild(topbar(true));
+    root.appendChild(h('main', { class: 'main', tabindex: '-1' }, box));
+    root.appendChild(h('div', { class: 'cardnav' }, btn(ret === 'case' ? T.buttons.returnToCase : T.buttons.close, () => go(ret))));
+    root.appendChild(tabs(ret === 'case' ? 'case' : 'archive'));
+  }
+
   function askWorker(worker, type, ms) {
     return new Promise((resolve) => {
       const ch = new MessageChannel();
@@ -435,6 +620,7 @@
     try { ui.persist = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : false; } catch (e) { ui.persist = false; }
   }
   async function requestPersist() {
+    ui.persistAsked = true;
     try { ui.persist = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : false; } catch (e) { ui.persist = false; }
     if (state.persistGranted !== ui.persist && (state.started || loadStatus !== 'lost')) {
       const n = clone(state); n.persistGranted = ui.persist; commit(n);
@@ -487,10 +673,12 @@
       } } }, T.setup.recoveryConfirm));
     } else if (s === 'offline') {
       body.appendChild(h('div', { class: 'panel' }, offlineBlock()));
-      body.appendChild(h('button', { class: 'primary', type: 'button', on: { click: () => { ui.setupStep = 'persist'; refreshPersist().then(render); render(); } } }, T.buttons.next));
+      // A19: setup moves on only once the offline check says ready.
+      body.appendChild(h('button', { class: 'primary', type: 'button', disabled: ui.offline.status !== 'ready', on: { click: () => { ui.setupStep = 'persist'; refreshPersist().then(render); render(); } } }, T.buttons.next));
     } else if (s === 'persist') {
       body.appendChild(h('div', { class: 'panel' }, persistBlock()));
-      body.appendChild(h('button', { class: 'primary', type: 'button', on: { click: () => {
+      // A19: the persistent-storage request must have been made (Chrome decides whether to grant it).
+      body.appendChild(h('button', { class: 'primary', type: 'button', disabled: !(ui.persist || ui.persistAsked), on: { click: () => {
         const l = Object.assign({}, lock, { setupComplete: true });
         saveLock(l); render();
       } } }, T.setup.done));
@@ -543,51 +731,133 @@
     root.appendChild(h('main', { class: 'main', tabindex: '-1' }, body));
   }
 
-  // ------------------------------------------------------------------ parent controls shell (A20, 5.5)
+  // ------------------------------------------------------------------ parent controls (A20, 5.5, 7.4)
   function openedParent() {
     ui.lastActivity = Date.now();
-    ui.restoreTarget = null; ui.resetOpen = false;
+    ui.restoreTarget = null; ui.resetOpen = false; ui.flash = '';
     refreshPersist().then(() => { if (ui.mode === 'parent') render(); });
     runOfflineCheck(false);
   }
-
   function returnToInvestigator() {
     ui.mode = 'case'; ui.back = 0; ui.pinStage = 'pin'; ui.pinMsg = ''; ui.newPin = '';
-    ui.restoreTarget = null; ui.resetOpen = false;
+    ui.restoreTarget = null; ui.resetOpen = false; ui.flash = '';
     render();
   }
   function lockParent() { if (ui.mode === 'parent' || ui.mode === 'pin') returnToInvestigator(); }
-
-  function startCase() {
-    const n = clone(state);
-    n.started = true;
-    n.position = posOf(0);
-    n.releasedItemIds = releasesUpTo(0);
-    n.manualUnlockIds = [];
-    n.visitedCardIds = [seq[0].card.id];
-    if (commit(n)) returnToInvestigator(); else render();
+  // A parent action: save, stay in parent controls.
+  function pact(fn) {
+    const n = fn(state);
+    if (n && commit(n)) { ui.back = 0; }
+    render();
   }
-
-  function restoreState(sceneId) {
-    const t = seq.findIndex((x) => x.sceneId === sceneId && x.cardIndex === 0);
-    const full = C.fullPlayOrder;
-    const at = full.indexOf(sceneId);
-    const n = clone(state);
-    n.started = true;
-    n.position = posOf(t);
-    n.releasedItemIds = releasesUpTo(t);
-    n.manualUnlockIds = [];
-    n.visitedCardIds = seq.slice(0, t + 1).map((x) => x.card.id);
-    Object.keys(n.puzzleStates || {}).forEach((sid) => {
-      if (full.indexOf(sid) >= at) delete n.puzzleStates[sid];
-      else if (n.puzzleStates[sid].status === 'unsolved') n.puzzleStates[sid].status = 'bypassed';
-    });
-    n.searchAuthorised = at > full.indexOf('IV.8');
-    if (at <= full.indexOf('V.5')) n.finale = { stage: null, promptsOffered: [], branchesUsed: [], resolved: false, restored: false };
-    return { n, t };
-  }
-
+  function startCase() { if (commit(E.start(state))) returnToInvestigator(); else render(); }
   function sceneLabel(s) { return s.id + ' · ' + s.parentTitle; }
+  const section = (title, ...kids) => h('section', null, title ? h('h2', null, title) : null, kids);
+  function answerText(sid) {
+    const p = C.puzzles[sid];
+    if (!p) return null;
+    if (p.acceptedDisplay) return p.acceptedDisplay.join(' / ');
+    if (p.kind === 'yes-no') return p.answer === 'yes' ? T.buttons.yes : T.buttons.no;
+    if (p.options) { const o = p.options.find((x) => x.id === p.answer); return o ? o.text : null; }
+    return null;
+  }
+  function toggleRow(label, help, on, onClick) {
+    return h('div', { class: 'toggle' },
+      h('button', { type: 'button', 'aria-pressed': on ? 'true' : 'false', on: { click: onClick } }, label + ': ' + (on ? T.parent.on : T.parent.off)),
+      help ? h('p', { class: 'help' }, help) : null);
+  }
+
+  function nowSection() {
+    const c = E.current(state);
+    const s = sceneById[c.sceneId];
+    const card = c.card;
+    const out = h('section', { class: 'now' }, h('h2', null, T.parent.now),
+      h('p', null, h('strong', null, sceneLabel(s))), h('p', { class: 'landmark' }, s.landmark));
+    if (card.puzzle && C.puzzles[card.puzzle] && !state.insert) {
+      const sid = card.puzzle;
+      const p = C.puzzles[sid];
+      const ps = E.puzzleState(state, sid);
+      const ans = answerText(sid);
+      if (ans) out.appendChild(h('p', null, T.parent.answer + ': ' + ans));
+      if (ps.status === 'solved' || ps.status === 'bypassed') out.appendChild(h('p', null, ps.overridden ? T.parent.overridden : T.parent[ps.status]));
+      else if (E.override(state, sid)) out.appendChild(btn(T.parent.override, () => pact((st) => E.override(st, sid)), { class: 'primary' }));
+      if (p.kind === 'map') (C.parent.voiced || []).filter((v) => v.scene === c.sceneId).forEach((v) => out.appendChild(h('p', { class: 'voiced' }, T.parent.readAloud + ': ' + v.text)));
+    }
+    const ans = C.parent.answers[c.sceneId];
+    if (ans) out.appendChild(h('p', null, T.parent.answer + ': ' + ans));
+    if (card.essential === false && !state.insert && (!c.stage || c.stage === 'council' || E.canAdvance(state))) {
+      out.appendChild(btn(T.parent.skip, () => pact((st) => E.skip(st, c.id))));
+    }
+    (C.parent.triggers || []).forEach((t) => {
+      if (E.triggerAvailable(state, t)) out.appendChild(btn(t.label, () => { if (commit(E.trigger(state, t.id))) returnToInvestigator(); }));
+    });
+    return out;
+  }
+
+  function finaleSection() {
+    const f = state.finale;
+    if (!f.stage) return null;
+    const box = h('section', { class: 'finale' }, h('h2', null, T.parent.hearing),
+      h('p', null, T.parent.stageLabel + ': ' + (T.parent.stages[f.stage] || f.stage)),
+      h('p', null, T.parent.promptsOffered + ': ' + (f.promptsOffered.length ? f.promptsOffered.map((k) => C.finale.prompts.find((p) => p.promptKey === k).parentLabel).join(', ') : T.parent.none)));
+    const ctl = (id) => C.finale.controls.find((x) => x.id === id);
+    const can = (id, key) => !!E.finaleControl(state, id, key);
+    const go2 = (id, key, toLeo) => () => { const n = E.finaleControl(state, id, key); if (n && commit(n)) { if (toLeo) returnToInvestigator(); else render(); } };
+    if (can('confirm-correct')) box.appendChild(btn(ctl('confirm-correct').label, go2('confirm-correct', null, true), { class: 'primary' }));
+    if (can('show-prompt', 'wrong-suspect')) {
+      box.appendChild(h('h3', null, ctl('show-prompt').label));
+      C.finale.prompts.forEach((p) => box.appendChild(h('div', { class: 'prompt-choice' },
+        h('p', null, h('strong', null, p.parentLabel)), h('p', { class: 'help' }, p.text),
+        h('div', { class: 'row' }, btn(T.parent.showPrompt, go2('show-prompt', p.promptKey, true)), btn(T.parent.askedAloud, go2('prompt-asked-aloud', p.promptKey, false))))));
+    }
+    const rec = ['recovery-b', 'recovery-c1', 'recovery-c2'].filter((id) => ctl(id).from.indexOf(f.stage) >= 0);
+    if (rec.length) {
+      if (!f.promptsOffered.length) box.appendChild(h('p', { class: 'help' }, T.parent.recoveryHidden));
+      else rec.filter((id) => can(id)).forEach((id) => box.appendChild(btn(ctl(id).label, go2(id, null, true))));
+    }
+    ['back-to-council', 'guided-completion'].forEach((id) => { if (can(id)) box.appendChild(btn(ctl(id).label, go2(id, null, true))); });
+    if (f.stage === 'closed') {
+      if (f.certificateCued) box.appendChild(h('p', { class: 'cue-note' }, ctl('certificate-cue').label + ' · ' + T.parent.cueDone));
+      else box.appendChild(btn(ctl('certificate-cue').label, go2('certificate-cue', null, false), { class: 'primary' }));
+    }
+    return box;
+  }
+
+  function daySection() {
+    const size = (state.preferences && state.preferences.textSize) || 'medium';
+    return h('section', null, h('h2', null, T.parent.dayTitle),
+      toggleRow(T.parent.shortOnTime, T.parent.shortOnTimeHelp, state.shortOnTime, () => pact((s) => E.setShortOnTime(s, !s.shortOnTime))),
+      toggleRow(T.parent.picnicOverride, T.parent.picnicHelp, !!state.preferences.picnicOverride, () => pact((s) => E.setPref(s, 'picnicOverride', !s.preferences.picnicOverride))),
+      h('h3', null, T.parent.textSize),
+      h('div', { class: 'row' }, ['small', 'medium', 'large'].map((k) => h('button', {
+        type: 'button', 'aria-pressed': size === k ? 'true' : 'false',
+        on: { click: () => pact((s) => E.setPref(s, 'textSize', k)) }
+      }, T.parent[k]))));
+  }
+
+  function unlockSection() {
+    const hidden = C.docs.filter((d) => E.canUnlock(state, d.id));
+    if (!hidden.length) return null;
+    return h('section', null, h('details', null, h('summary', null, T.parent.unlock),
+      h('p', { class: 'help' }, T.parent.unlockHelp),
+      h('ul', { class: 'plain' }, hidden.map((d) => h('li', null, btn(d.archiveTitle + ' · ' + (C.sections.find((x) => x.id === d.sections[0]) || {}).label,
+        () => pact((s) => E.unlock(s, d.id))))))));
+  }
+
+  function answersSection() {
+    const rows = [];
+    C.playOrder.forEach((sid) => {
+      Object.keys(C.puzzles).filter((k) => k === sid).forEach((k) => { const a = answerText(k); if (a) rows.push([sid + ' · ' + sceneById[sid].parentTitle, a]); });
+      if (C.parent.answers[sid]) rows.push([sid + ' · ' + sceneById[sid].parentTitle, C.parent.answers[sid]]);
+    });
+    return h('section', null, h('details', null, h('summary', null, T.parent.answers),
+      h('dl', { class: 'answers' }, [].concat(...rows.map((r) => [h('dt', null, r[0]), h('dd', null, r[1])])))));
+  }
+  function routeSection() {
+    return h('section', null, h('details', null, h('summary', null, T.parent.route),
+      h('p', { class: 'help' }, T.parent.routeHelp),
+      h('ol', { class: 'route' }, C.parent.route.map((r) => h('li', null, h('strong', null, r.venue), r.backup ? ' (' + T.parent.backupVenue + ')' : '', h('br'), r.destination)))));
+  }
 
   function renderParent() {
     const p = h('div', { class: 'parent' });
@@ -602,56 +872,51 @@
 
     if (ui.restoreTarget) {
       const s = sceneById[ui.restoreTarget];
-      const { n } = restoreState(s.id);
-      const titles = visibleDocIds(n).map((id) => docsById[id].archiveTitle);
+      const n = E.restore(state, s.id);
       body.appendChild(h('section', null,
         h('h2', null, T.parent.restoreToScene + ': ' + sceneLabel(s)),
         h('p', null, T.parent.restoreConfirm),
-        h('ul', null, titles.map((tt) => h('li', null, tt))),
+        h('ul', null, E.visibleDocIds(n).map((id) => h('li', null, docsById[id].archiveTitle))),
         h('div', { class: 'row' },
-          h('button', { class: 'primary', type: 'button', 'data-autofocus': true, on: { click: () => {
-            const r = restoreState(s.id);
-            if (commit(r.n)) { loadStatus = 'ok'; ui.restoreTarget = null; returnToInvestigator(); } else render();
-          } } }, T.parent.restoreToScene),
-          h('button', { type: 'button', on: { click: () => { ui.restoreTarget = null; render(); } } }, T.buttons.close))));
+          btn(T.parent.restoreToScene, () => {
+            if (commit(E.restore(state, s.id))) { loadStatus = 'ok'; ui.restoreTarget = null; returnToInvestigator(); } else render();
+          }, { class: 'primary', 'data-autofocus': true }),
+          btn(T.buttons.close, () => { ui.restoreTarget = null; render(); }))));
     } else if (ui.resetOpen) {
       const inp = h('input', { id: 'reset-word', type: 'text', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'characters', spellcheck: 'false', 'data-autofocus': true, 'aria-label': T.parent.resetConfirm });
-      const go = h('button', { class: 'primary', type: 'button', disabled: true, on: { click: () => {
+      const goBtn = btn(T.parent.reset, () => {
         if (inp.value.trim() !== T.parent.resetWord) return;
-        if (commit(freshState(clone(state.preferences)))) { loadStatus = 'ok'; ui.resetOpen = false; }
+        if (commit(E.reset(state))) { loadStatus = 'ok'; ui.resetOpen = false; }
         render();
-      } } }, T.parent.reset);
-      inp.addEventListener('input', () => { go.disabled = inp.value.trim() !== T.parent.resetWord; });
-      body.appendChild(h('section', null,
-        h('h2', null, T.parent.reset),
+      }, { class: 'primary', disabled: true });
+      inp.addEventListener('input', () => { goBtn.disabled = inp.value.trim() !== T.parent.resetWord; });
+      body.appendChild(h('section', null, h('h2', null, T.parent.reset),
         h('label', { for: 'reset-word' }, T.parent.resetConfirm), inp,
-        h('div', { class: 'row' }, go, h('button', { type: 'button', on: { click: () => { ui.resetOpen = false; render(); } } }, T.buttons.close))));
+        h('div', { class: 'row' }, goBtn, btn(T.buttons.close, () => { ui.resetOpen = false; render(); }))));
     } else {
-      if (!state.started) {
-        body.appendChild(h('section', null,
-          h('button', { class: 'primary', type: 'button', 'data-autofocus': true, on: { click: startCase } }, T.parent.startCase)));
+      if (!state.started) body.appendChild(section(null, btn(T.parent.startCase, startCase, { class: 'primary', 'data-autofocus': true })));
+      if (state.started) {
+        body.appendChild(nowSection());
+        const fin = finaleSection();
+        if (fin) body.appendChild(fin);
+        body.appendChild(daySection());
+        const un = unlockSection();
+        if (un) body.appendChild(un);
+        body.appendChild(answersSection());
+        body.appendChild(routeSection());
       }
-      body.appendChild(h('section', null, h('h2', null, T.parent.offlineCheck), offlineBlock(),
-        h('p', { class: 'msg' }, T.parent.build + ' ' + BUILD)));
-      body.appendChild(h('section', null, h('h2', null, T.parent.persistence), persistBlock()));
-      const size = (state.preferences && state.preferences.textSize) || 'medium';
-      body.appendChild(h('section', null, h('h2', null, T.parent.textSize),
-        h('div', { class: 'row' }, ['small', 'medium', 'large'].map((k) => h('button', {
-          type: 'button', 'aria-pressed': size === k ? 'true' : 'false',
-          on: { click: () => { const n = clone(state); n.preferences.textSize = k; commit(n); render(); } }
-        }, T.parent[k])))));
-      body.appendChild(h('section', { class: 'scenes' }, h('h2', null, T.parent.restoreToScene),
+      body.appendChild(section(T.parent.offlineCheck, offlineBlock(), h('p', { class: 'msg' }, T.parent.build + ' ' + BUILD)));
+      body.appendChild(section(T.parent.persistence, persistBlock()));
+      if (!state.started) body.appendChild(daySection());
+      body.appendChild(h('section', { class: 'scenes' }, h('h2', null, T.parent.where + ' · ' + T.parent.restoreToScene),
         h('ul', null, C.playOrder.map((sid) => {
           const s = sceneById[sid];
-          return h('li', null, h('button', { type: 'button', on: { click: () => { ui.restoreTarget = sid; render(); } } },
-            sceneLabel(s), h('span', { class: 'landmark' }, s.landmark)));
+          return h('li', null, btn([sceneLabel(s), h('span', { class: 'landmark' }, s.landmark)], () => { ui.restoreTarget = sid; render(); }));
         }))));
-      body.appendChild(h('section', null,
-        h('button', { type: 'button', on: { click: () => { ui.resetOpen = true; render(); } } }, T.parent.reset)));
+      body.appendChild(section(null, btn(T.parent.reset, () => { ui.resetOpen = true; render(); })));
     }
     p.appendChild(body);
-    p.appendChild(h('div', { class: 'returnbar' },
-      h('button', { class: 'primary', type: 'button', on: { click: returnToInvestigator } }, T.parent.returnToInvestigator)));
+    p.appendChild(h('div', { class: 'returnbar' }, btn(T.parent.returnToInvestigator, returnToInvestigator, { class: 'primary' })));
     root.appendChild(p);
   }
 
@@ -667,15 +932,16 @@
   function handleBack() {
     if (!lock || !lock.setupComplete) return false;
     if (ui.mode === 'parent' || ui.mode === 'pin') { returnToInvestigator(); return true; }
-    if (ui.mode === 'doc') { ui.mode = 'archive'; render(); return true; }
-    if (ui.mode === 'archive') { ui.mode = 'case'; render(); return true; }
-    if (state.started && currentIndex() - ui.back > 0) { back(); return true; }
+    if (ui.mode === 'doc') { go(ui.docReturn); return true; }
+    if (ui.mode === 'desk') { go(ui.deskReturn); return true; }
+    if (ui.mode === 'archive' || ui.mode === 'board' || ui.mode === 'feast') { go('case'); return true; }
+    if (state.started && ui.back < trail().length - 1) { back(); return true; }
     return false; // title or standby: let the gesture leave the app
   }
   window.addEventListener('popstate', () => { if (handleBack() && (!history.state || history.state.case001 !== 'top')) history.pushState({ case001: 'top' }, ''); });
 
   // ------------------------------------------------------------------ start
-  // Test hook for the builder's browser tests only. Reads, never writes.
+  // Test hook for the builder's browser tests only. Reads, never writes. No PIN data.
   window.__case001 = { build: BUILD, files: FILES.slice(), get state() { return clone(state); }, get loadStatus() { return loadStatus; }, idleMs: IDLE_MS };
 
   history.replaceState({ case001: 'base' }, '');

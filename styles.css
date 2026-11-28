@@ -1,29 +1,13 @@
-/* Case 001 · M1 skeleton styles. Plain on purpose: the design system arrives at M2. */
-:root {
-  --navy: #142638;
-  --navy-2: #172a3b;
-  --gold-light: #d7bb81;
-  --gold: #b99a54;
-  --cream: #fbf3e6;
-  --cream-2: #f5ecd9;
-  --ink: #1f1a14;
-  --grey-bg: #e9eaec;
-  --grey-ink: #1d1f22;
-  --grey-line: #9aa0a6;
-  --body-size: 18px;
-  --gap: 8px;
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-}
-.size-small { --body-size: 16px; }
-.size-medium { --body-size: 18px; }
-.size-large { --body-size: 21px; }
+/* Case 001 · app chrome (bureau navy and gold) and parent controls (plain grey). */
+/* Tokens: tokens.css. Document templates: documents.css. */
+:root { --grey-bg: #e9eaec; --grey-ink: #1d1f22; --grey-line: #9aa0a6; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; height: 100%; overscroll-behavior-y: contain; }
 body {
   background: var(--navy);
   color: var(--cream);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-family: var(--font-body);
   font-size: var(--body-size);
   line-height: 1.5;
   -webkit-text-size-adjust: 100%;
@@ -61,30 +45,14 @@ input {
   border-bottom: 1px solid var(--gold);
   position: sticky; top: 0; z-index: 2;
 }
-.brand { color: var(--gold-light); font-weight: 700; letter-spacing: 0.06em; }
+.brand { display: flex; align-items: center; gap: 8px; color: var(--gold-light); font-family: var(--font-display); font-weight: 700; letter-spacing: 0.08em; }
+.brand .emblem { width: 26px; height: 28px; display: block; }
+.brand .emblem svg { width: 100%; height: 100%; display: block; }
 .progress { color: var(--gold-light); font-size: 0.85em; }
 .lockbtn { border: 0; background: transparent; padding: 8px; color: var(--gold); }
 .lockbtn svg { width: 24px; height: 24px; display: block; }
 
 .main { flex: 1; padding: 16px 12px 24px; outline: none; }
-
-/* Documents: cream paper, near-black ink */
-.doc {
-  background: var(--cream);
-  color: var(--ink);
-  border: 2px solid var(--gold);
-  border-radius: 6px;
-  padding: 20px 18px;
-  max-width: 40em;
-  margin: 0 auto;
-  overflow-wrap: anywhere;
-}
-.doc p { margin: 0 0 0.9em; }
-.doc p:last-child { margin-bottom: 0; }
-.doc h2, .doc h3 { margin: 0 0 0.6em; line-height: 1.25; }
-.doc ul { margin: 0 0 0.9em; padding-left: 1.2em; }
-.doc .inline-action { display: block; margin: 16px 0 0; width: 100%; }
-.optional-tag { display: inline-block; border: 1px solid var(--ink); padding: 0 8px; border-radius: 4px; margin-bottom: 8px; font-size: 0.85em; }
 
 .cardnav {
   display: flex; justify-content: space-between; gap: var(--gap);
@@ -103,14 +71,14 @@ input {
 .tabs button[aria-current="page"] { color: var(--gold-light); font-weight: 700; box-shadow: inset 0 3px 0 var(--gold-light); }
 
 /* Archive */
-.archive h2 { color: var(--gold-light); font-size: 1.1em; margin: 20px 0 8px; }
+.archive h2 { color: var(--gold-light); font-family: var(--font-display); letter-spacing: 0.05em; font-size: 1.05em; margin: 20px 0 8px; }
 .archive ul { list-style: none; margin: 0; padding: 0; }
 .archive li { margin: 0 0 var(--gap); }
 .archive li button { width: 100%; text-align: left; }
 
 /* Standby and setup */
 .centre { max-width: 28em; margin: 0 auto; padding: 32px 16px; text-align: center; }
-.centre h1 { color: var(--gold-light); margin: 0 0 8px; font-size: 1.6em; }
+.centre h1 { color: var(--gold-light); margin: 0 0 8px; font-size: 1.6em; font-family: var(--font-display); letter-spacing: 0.06em; }
 .stack { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
 .panel { background: var(--cream); color: var(--ink); border-radius: 8px; padding: 16px; text-align: left; }
 .code { font-family: ui-monospace, "Roboto Mono", monospace; font-size: 1.6em; letter-spacing: 0.15em; text-align: center; padding: 12px; border: 2px dashed var(--ink); border-radius: 8px; }
@@ -135,3 +103,149 @@ input {
 .parent .alert { border: 2px solid #3c4043; background: #fff8e1; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---------------------------------------------------------------- M4 game screens */
+.card { display: flex; flex-direction: column; gap: 14px; }
+.card > .doc { margin: 0; }
+button.wide, .wide { width: 100%; }
+button[aria-pressed="true"] { background: var(--gold-light); color: var(--navy); border-color: var(--gold-light); font-weight: 700; }
+.small { font-size: 0.85em; opacity: 0.9; }
+.screen-title { color: var(--gold-light); font-family: var(--font-display); letter-spacing: 0.06em; font-size: 1.35em; margin: 4px 0 12px; }
+
+/* Lines spoken inside a card: success, wrong answer, hints. Cream paper, ink text (plan 5.1). */
+.say { display: flex; gap: 10px; align-items: flex-start; background: var(--cream); color: var(--ink); border-radius: var(--radius-doc); padding: 12px 14px; border-left: 6px solid var(--rule); }
+.say p { margin: 0 0 0.5em; }
+.say p:last-child { margin-bottom: 0; }
+.say-words { flex: 1; min-width: 0; }
+.say-mark { flex: 0 0 auto; width: 34px; height: 34px; display: block; }
+.say-mark svg { width: 100%; height: 100%; display: block; }
+.say-hestia { border-left-color: var(--hestia); }
+.result { display: flex; flex-direction: column; gap: 8px; }
+.result.right .say { border-left-color: var(--treasury); }
+.result.right .say:first-child { font-weight: 700; }
+.result.wrong .say { border-left-style: dashed; }
+.hints { display: flex; flex-direction: column; gap: 8px; }
+.hint-label { flex-basis: 100%; margin: 0 0 4px !important; font-weight: 700; color: var(--hestia-ink); font-size: 0.85em; }
+.say.hint { flex-wrap: wrap; }
+
+/* Answers and choices */
+.answer { display: flex; flex-direction: column; gap: 8px; background: var(--navy-2); border: 1px solid var(--gold); border-radius: var(--radius-doc); padding: 12px; }
+.answer label { color: var(--gold-light); font-weight: 700; }
+.answer input { max-width: none; font-size: 1.15em; letter-spacing: 0.05em; background: #ffffff; color: var(--ink); }
+.options { display: flex; flex-direction: column; gap: 10px; }
+.option { text-align: left; width: 100%; background: var(--cream); color: var(--ink); border-color: var(--bronze); }
+.option.chosen { outline: 3px solid var(--gold-light); font-weight: 700; }
+.option:disabled { opacity: 1; }
+.yesno button { flex: 1; }
+.row { display: flex; flex-wrap: wrap; gap: var(--gap); }
+
+/* Alibi comparison (IV.4) */
+.comparison { display: flex; flex-direction: column; gap: 12px; }
+.compare-box { background: var(--cream); color: var(--ink); border: 3px double var(--bronze); border-radius: var(--radius-doc); padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+.compare-line { margin: 0; padding-left: 10px; border-left: 5px solid var(--accent, var(--rule)); }
+.compare-line figcaption { font-weight: 700; font-size: 0.85em; color: var(--ink-soft); margin-bottom: 4px; }
+.compare-line blockquote { margin: 0; }
+.fold { background: var(--navy-2); border: 1px solid var(--gold); border-radius: var(--radius-doc); }
+.fold > summary { padding: 12px 14px; min-height: 48px; color: var(--gold-light); cursor: pointer; font-weight: 700; }
+.fold > .doc { margin: 0 8px 8px; }
+.comparison .illus-timeline { background: var(--cream); border-radius: var(--radius-doc); padding: 10px; margin: 0; }
+
+/* Map (IV.8): text buttons are the main input; the drawing also takes taps */
+.map-puzzle { display: flex; flex-direction: column; gap: 12px; }
+.map-puzzle .illus-map { background: var(--cream); border-radius: var(--radius-doc); padding: 6px; margin: 0; }
+.illus-map.is-live .map-loc { cursor: pointer; }
+.illus-map.is-live .map-loc:hover .tap { stroke-width: 4; }
+
+/* Envelopes, cues, desk offer */
+.cue { background: var(--navy-2); border: 2px dashed var(--gold-light); border-radius: var(--radius-doc); padding: 12px 14px; color: var(--cream); }
+.cue p { margin: 0 0 0.4em; }
+.cue p:last-child { margin: 0; }
+.cue.big { font-size: 1.2em; text-align: center; padding: 28px 16px; }
+.release button { flex: 1; }
+.desk-offer { gap: 10px; }
+
+/* Case closed */
+.case-closed { text-align: center; padding: 40px 12px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.case-closed h1 { font-family: var(--font-display); color: var(--gold-light); font-size: 2em; letter-spacing: 0.08em; margin: 0; }
+
+/* Transitions: short, skippable by just reading on, off with reduced motion (plan 5.1) */
+@keyframes c001-broadcast { from { opacity: 0; transform: translateY(16px); filter: brightness(1.6); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes c001-reveal { from { opacity: 0; filter: brightness(2.2) saturate(0.4); } to { opacity: 1; filter: none; } }
+.transition-broadcast .doc { animation: c001-broadcast 900ms ease-out both; }
+.transition-reveal .doc { animation: c001-reveal 1200ms ease-out both; }
+
+/* Suspect board (A13): five equal cards, fixed order */
+.board-prompt, .board-footer { color: var(--cream); }
+.board-footer { font-style: italic; }
+.suspect, .item { background: var(--cream); color: var(--ink); border-radius: var(--radius-doc); padding: 12px 14px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 10px; }
+.suspect-head { display: flex; align-items: center; gap: 12px; }
+.suspect-head h2, .item h2 { margin: 0; font-family: var(--font-display); font-size: 1.2em; }
+.suspect-mark { width: 48px; height: 48px; flex: 0 0 48px; display: block; }
+.suspect-mark svg { width: 100%; height: 100%; display: block; }
+.suspect .link { align-self: flex-start; background: transparent; color: var(--iris-ink); border-color: var(--iris-ink); }
+.suspect .status button, .item .status button { flex: 1 1 30%; background: #ffffff; color: var(--ink); border-color: var(--bronze); padding: 8px 6px; }
+.suspect .status button[aria-pressed="true"], .item .status button[aria-pressed="true"] { background: var(--ink); color: var(--cream); border-color: var(--ink); }
+.note { display: flex; flex-direction: column; gap: 6px; }
+.note label { font-weight: 700; font-size: 0.9em; }
+.note textarea { font: inherit; width: 100%; border: 2px solid var(--rule); border-radius: 8px; padding: 8px; background: #ffffff; color: var(--ink); }
+.suspect .note button, .desk-letter .note button { background: #ffffff; color: var(--ink); border-color: var(--bronze); }
+.saved { align-self: center; font-size: 0.9em; }
+
+/* Feast Inventory */
+.item input { max-width: none; background: #ffffff; color: var(--ink); font-weight: 700; }
+.treasury { display: flex; align-items: center; gap: 10px; background: var(--cream); color: var(--ink); border-radius: var(--radius-doc); padding: 10px 14px; }
+.treasury-mark { width: 36px; height: 36px; display: block; }
+.treasury-mark svg { width: 100%; height: 100%; display: block; }
+
+/* Evidence desk (plan 5.5): F01's findings pinned in a strip that folds away, letters below */
+.pinned { position: sticky; top: 49px; z-index: 1; background: var(--navy-2); border: 2px solid var(--gold); border-radius: var(--radius-doc); margin: 0 0 14px; max-height: 38vh; overflow: auto; }
+.pinned > summary { padding: 10px 14px; min-height: 48px; color: var(--gold-light); font-weight: 700; cursor: pointer; }
+.pinned .doc { margin: 0 8px 8px; }
+.desk-letter { margin: 0 0 18px; display: flex; flex-direction: column; gap: 8px; }
+.desk-letter .note label { color: var(--gold-light); }
+.desk-letter.is-flagged > .doc { outline: 4px solid var(--gold-light); }
+.desk-entry { margin-bottom: 8px; }
+
+/* Parent controls additions */
+.parent h3 { font-size: 0.95em; margin: 12px 0 6px; }
+.parent .help { font-size: 0.88em; margin: 4px 0 8px; color: #3c4043; }
+.parent .toggle { margin: 0 0 10px; }
+.parent button[aria-pressed="true"] { background: #3c4043; color: #ffffff; border-color: #3c4043; }
+.parent details > summary { min-height: 44px; padding: 8px 0; font-weight: 700; cursor: pointer; }
+.parent ul.plain { list-style: none; padding: 0; margin: 0; }
+.parent ul.plain li { margin: 0 0 6px; }
+.parent ul.plain button { width: 100%; text-align: left; }
+.parent .answers dt { font-weight: 700; margin-top: 8px; }
+.parent .answers dd { margin: 0 0 4px 0; }
+.parent .route li { margin: 0 0 8px; }
+.parent .prompt-choice { border-top: 1px solid var(--grey-line); padding-top: 8px; margin-top: 8px; }
+.parent .now .landmark { font-size: 0.9em; }
+.parent .finale { border: 2px solid #3c4043; }
+.parent .finale > button { display: block; width: 100%; margin: 0 0 8px; text-align: left; }
+.parent .voiced { font-style: italic; }
+.parent .cue-note { font-weight: 700; }
+.card .tpl-screen-title ul { text-align: left; }
+.choice { display: flex; flex-direction: column; gap: 12px; }
+.suspect .status, .item .status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.suspect .status button, .item .status button { min-width: 0; overflow-wrap: anywhere; font-size: 0.9em; line-height: 1.2; }
+.item .optional-tag, .suspect .optional-tag { align-self: flex-start; }
+
+/* ---------------------------------------------------------------- decorative pictures (screen only)
+   Portraits head what a god writes to Leo; the sender's emblem stays in the masthead, so identity
+   never depends on the picture. Every portrait gets the same size, frame and crop (equal treatment). */
+.portrait { display: block; border-radius: 50%; overflow: hidden; border: 3px solid var(--gold); box-shadow: 0 0 0 1px var(--bronze); background: var(--navy); }
+.portrait img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.portrait-row { display: flex; align-items: center; gap: 14px; margin: 0 0 6px; }
+.portrait-row .portrait { width: 64px; height: 64px; flex: 0 0 64px; }
+.portrait-name { font-family: var(--font-display); font-weight: 700; font-size: 1.25em; color: var(--ink); letter-spacing: 0.02em; }
+.fam-apollo-dark .portrait-name { color: var(--gold-light); }
+/* Confession only: Apollo's same portrait in burnished gold (master V.6: the one visual change). */
+.fam-apollo-dark .portrait img { filter: sepia(0.45) saturate(1.2) brightness(0.72) contrast(1.1); }
+.suspect-head.has-portrait .portrait { width: 76px; height: 76px; flex: 0 0 76px; }
+.suspect-head.has-portrait .suspect-mark { width: 30px; height: 30px; flex: 0 0 30px; margin-left: auto; }
+.scene-picture { margin: 4px 0 12px; }
+.scene-picture img { display: block; width: 100%; height: auto; border-radius: 6px; border: 2px solid var(--gold); }
+.title-backdrop { position: relative; border-radius: var(--radius-doc); overflow: hidden; padding: 16px 12px 150px; }
+.title-backdrop .backdrop-pic { position: absolute; inset: 0; z-index: 0; }
+.title-backdrop .backdrop-pic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 70%; }
+.title-backdrop > .doc { position: relative; z-index: 1; margin: 0; }

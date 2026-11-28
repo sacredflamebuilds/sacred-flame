@@ -1,0 +1,177 @@
+/* Case 001 · document templates (plan 5.1, 6.1 step 3). One template serves the app and the printed page.
+   Body text is always near-black ink on cream (15.7:1). Character colour only tints borders,
+   mastheads and emblems, and every document also carries its emblem and masthead wording,
+   so identity never depends on colour and every page survives greyscale printing. */
+
+.sr-only {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+.doc {
+  --accent: var(--gold);
+  --accent-ink: var(--bronze);
+  position: relative;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--body-size);
+  line-height: var(--line);
+  border: var(--border-doc) solid var(--accent);
+  border-radius: var(--radius-doc);
+  padding: var(--pad-doc) 18px;
+  max-width: 40em;
+  margin: 0 auto;
+  overflow-wrap: break-word;
+  box-shadow: inset 0 0 0 4px var(--cream), inset 0 0 0 5px var(--accent);
+}
+.doc p { margin: 0 0 0.85em; }
+.doc .md > :last-child { margin-bottom: 0; }
+.doc strong { font-weight: 700; }
+.doc s { text-decoration-thickness: 2px; }
+.doc h2.doc-title, .doc h3.doc-title {
+  font-family: var(--font-display); font-weight: 700; color: var(--accent-ink);
+  font-size: var(--step-2); line-height: 1.2; margin: 0.2em 0 0.7em; text-align: center; letter-spacing: 0.02em;
+}
+.doc ul { margin: 0 0 0.85em; padding-left: 1.2em; }
+.doc .inline-action { display: block; margin: 16px 0 0; width: 100%; }
+.doc .print-button { font-family: var(--font-display); font-weight: 700; text-align: center; border: 2px solid var(--ink); border-radius: 8px; padding: 6px; }
+
+/* Masthead: emblem, the document's own first line, any sub-lines, file number tab */
+.masthead {
+  display: flex; align-items: center; gap: 12px;
+  margin: -4px 0 16px; padding: 0 0 12px;
+  border-bottom: 2px solid var(--accent);
+}
+.masthead-bare { justify-content: center; border-bottom-style: none; padding-bottom: 0; margin-bottom: 10px; }
+.masthead .emblem { flex: 0 0 auto; width: 52px; height: 52px; display: block; }
+.masthead .emblem svg { width: 100%; height: 100%; display: block; }
+.masthead-bare .emblem { width: 44px; height: 44px; }
+.masthead-words { flex: 1; min-width: 0; }
+.masthead-line {
+  font-family: var(--font-display); font-weight: 700; color: var(--accent-ink);
+  font-size: var(--masthead-size); letter-spacing: 0.06em; line-height: 1.3; margin: 0 !important;
+}
+.masthead-sub { font-size: 0.85em; color: var(--ink-soft); margin: 2px 0 0 !important; line-height: 1.35; }
+.file-tab {
+  flex: 0 0 auto; align-self: flex-start;
+  font-family: var(--font-display); font-weight: 700; font-size: 0.8em; letter-spacing: 0.08em;
+  color: var(--cream); background: var(--ink); border-radius: 4px; padding: 2px 8px;
+}
+
+/* Sign-offs: display serif, never script (plan 5.3) */
+.signoff { margin: 1.1em 0 0.85em; }
+.signature { font-family: var(--font-display); font-weight: 700; font-size: var(--step-1); color: var(--ink); margin: 0 !important; letter-spacing: 0.03em; }
+.sig-title { font-size: 0.88em; color: var(--ink-soft); margin: 0 !important; }
+.signoff + p, .signoff + .signoff { margin-top: 0.9em; }
+
+/* Apollo's sun signature in place of ☀ */
+.sun-sig { display: inline-block; width: 2.4em; height: 1.35em; vertical-align: -0.35em; margin-left: 0.15em; }
+.sun-sig svg { width: 100%; height: 100%; display: block; }
+
+/* Stamps: live text in a ruled, slightly turned frame */
+.stamp {
+  display: table; margin: 1em auto 0.85em !important;
+  font-family: var(--font-display); font-weight: 700; letter-spacing: 0.08em; text-align: center;
+  padding: 6px 14px; border: 3px double currentColor; border-radius: 6px;
+  transform: rotate(-2deg); line-height: 1.3; max-width: 100%;
+}
+.stamp-iris { color: var(--iris-ink); }
+.stamp-workshop { color: var(--hephaestus-ink); }
+.stamp-delivered { color: var(--hermes-ink); border: 0; transform: rotate(-4deg); font-size: 1.35em; }
+.stamp-delivered .dbl { text-decoration: underline double; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+
+/* Records: key-value rows on ruled lines */
+.kv-block { margin: 0 0 0.85em; border-top: 1px solid var(--rule); }
+.kv { margin: 0 !important; padding: 4px 0; border-bottom: 1px solid var(--rule); }
+.kv .k { font-weight: 700; }
+
+/* Attached lodgement record (F06) */
+.lodgement { margin: 1.2em 0 0; padding: 12px 14px; border: 2px solid var(--iris); border-radius: 6px; background: #f4f8fb; }
+.lodgement-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.lodgement .emblem.small { width: 36px; height: 30px; display: block; }
+.lodgement .emblem.small svg { width: 100%; height: 100%; display: block; }
+.lodgement .masthead-line { color: var(--iris-ink); }
+.lodgement .line { margin: 0 !important; }
+.lodgement .stamp { margin: 10px 0 6px !important; }
+
+/* Illustrations and seals */
+.illus { margin: 6px 0 16px; padding: 0; }
+.illus svg { width: 100%; height: auto; display: block; }
+.illus text { font-family: var(--font-body); }
+.illus.is-raster { position: relative; border: 2px solid var(--rule); border-radius: 4px; overflow: hidden; }
+.illus.is-raster img { width: 100%; height: auto; display: block; }
+.illus.is-raster .overlay-wrap, .illus.is-raster .overlay-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.seal-figure { display: block; width: 104px; height: 104px; margin: 4px auto 14px; }
+.seal-figure svg { width: 100%; height: 100%; display: block; }
+
+.optional-tag { display: inline-block; border: 1px solid var(--ink); padding: 0 8px; border-radius: 4px; margin-bottom: 8px; font-size: 0.85em; }
+
+/* ------------------------------------------------ families */
+.fam-hestia { --accent: var(--hestia); --accent-ink: var(--hestia-ink); }
+.fam-hestia .signature { color: var(--hestia-ink); }
+
+.fam-iris { --accent: var(--iris); --accent-ink: var(--iris-ink); }
+.fam-iris .masthead { border-bottom: 0; padding-bottom: 14px; background:
+  linear-gradient(90deg, #b9473a 0 16.6%, #d9822b 16.6% 33.3%, #d8b437 33.3% 50%, #4f9a5b 50% 66.6%, #3f7fb5 66.6% 83.3%, #6e4f9a 83.3%) bottom / 100% 4px no-repeat; }
+
+.fam-apollo { --accent: var(--apollo); --accent-ink: var(--apollo-ink); border-width: 3px; }
+.fam-apollo .masthead-bare .emblem { width: 58px; height: 58px; }
+
+.fam-apollo-dark {
+  --accent: var(--gold-light); --accent-ink: var(--gold-light);
+  background: var(--apollo-dark); color: var(--apollo-dark-ink);
+  box-shadow: inset 0 0 0 4px var(--apollo-dark), inset 0 0 0 5px var(--gold);
+  border-width: 3px;
+}
+.fam-apollo-dark .signature { color: var(--gold-light); }
+.fam-apollo-dark .masthead-bare .emblem { width: 58px; height: 58px; }
+
+.kind-proclamation { text-align: center; border-width: 4px; padding-top: 26px; padding-bottom: 26px; }
+.kind-proclamation .masthead { justify-content: center; flex-direction: column; text-align: center; border-bottom: 1px solid var(--accent); }
+.kind-proclamation .masthead .emblem { width: 64px; height: 64px; }
+.kind-proclamation .lodgement { text-align: left; }
+.kind-proclamation .file-tab { position: absolute; top: 12px; right: 12px; }
+.lodgement .signature.small { font-size: 1em; margin-top: 6px !important; }
+.kind-proclamation .signoff { text-align: center; }
+
+.fam-eris { --accent: var(--eris); --accent-ink: var(--eris-ink); border-style: dashed; border-width: 3px; }
+.fam-eris .md > p:first-of-type, .fam-eris .masthead-bare + p { font-family: var(--font-display); font-weight: 700; font-size: var(--step-1); letter-spacing: 0.03em; }
+.fam-eris .signature { color: var(--eris-ink); }
+
+.fam-hermes { --accent: var(--hermes); --accent-ink: var(--hermes-ink); border-left-width: 10px; border-left-style: solid; border-left-color: var(--hermes-earth); }
+.fam-hermes.kind-slip .signoff ~ p { padding-left: 10px; border-left: 3px solid var(--hermes-earth); font-size: 0.95em; }
+
+.fam-hephaestus { --accent: var(--hephaestus); --accent-ink: var(--hephaestus-ink); border-radius: 2px; background: #f7f4ee; }
+.fam-hephaestus .masthead { border-bottom-width: 3px; }
+
+.fam-bureau { --accent: var(--gold); --accent-ink: var(--navy); }
+.fam-bureau .masthead { background: var(--navy); margin: -20px -18px 16px; padding: 12px 16px; border-radius: 4px 4px 0 0; border-bottom: 3px solid var(--gold); }
+.fam-bureau .masthead-line { color: var(--gold-light); }
+.fam-bureau .masthead-sub { color: var(--cream); }
+.fam-bureau .file-tab { background: var(--gold-light); color: var(--navy); position: absolute; top: 10px; right: 10px; }
+/* Bureau mastheads centred (M2 sample feedback): emblem on top, words centred, " · " in a sub-line becomes a line break. */
+.fam-bureau .masthead { position: relative; flex-direction: column; text-align: center; gap: 6px; padding: 14px 52px; }
+.fam-bureau .masthead .emblem { width: 56px; height: 60px; }
+.fam-bureau .masthead-sub .sep { display: block; font-size: 0; line-height: 0; height: 2px; }
+
+.fam-helios { --accent: var(--helios); --accent-ink: var(--helios-ink); }
+.fam-treasury { --accent: var(--treasury); --accent-ink: var(--treasury-ink); max-width: 30em; }
+
+.kind-screen { text-align: center; }
+.kind-screen .masthead { flex-direction: column; border-bottom: 0; }
+.kind-screen .masthead .emblem { width: 96px; height: 104px; }
+
+/* ------------------------------------------------ print (plan 6.3) */
+@media print {
+  .doc { box-shadow: none; max-width: none; font-size: 11.5pt; padding: 8mm 10mm; }
+  .doc .illus { break-inside: avoid; max-width: 100mm; margin: 2mm auto 4mm; }
+  .doc .illus-f01-clocks { max-width: 66mm; }
+  .doc .inline-action { display: none; }
+  .fam-bureau .masthead { margin: -8mm -10mm 5mm; padding: 3mm 16mm; }
+  .fam-bureau .masthead, .file-tab, .fam-iris .masthead, .lodgement { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* The confession is not a large solid dark block on paper (master 7.1): heavy burnished border instead. */
+  .fam-apollo-dark { background: var(--cream); color: var(--ink); border: 6px double var(--apollo-dark-2); }
+  .fam-apollo-dark .signature { color: var(--ink); }
+  .scene-id { position: absolute; right: 8mm; bottom: 4mm; font-size: 8pt; color: var(--ink-soft); }
+}
