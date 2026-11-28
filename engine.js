@@ -64,7 +64,7 @@
         schemaVersion: SCHEMA, appVersion: '', started: false,
         position: null, trail: [], visitedCardIds: [],
         releasedItemIds: [], manualUnlockIds: [],
-        envelopeReadMode: {}, suspectStatuses: {}, suspectNotes: {},
+        envelopeReadMode: {}, suspectStatuses: {}, suspectNotes: {}, caseNotes: {},
         puzzleStates: {}, flaggedApolloMessageIds: [], evidenceNotes: {},
         deskStatus: 'available', inventory: {}, cheeseNames: {},
         searchAuthorised: false, finale: freshFinale(), insert: null,
@@ -78,7 +78,7 @@
     function valid(s) {
       if (!isObj(s) || s.schemaVersion !== SCHEMA || typeof s.started !== 'boolean') return false;
       for (const k of ['trail', 'visitedCardIds', 'releasedItemIds', 'manualUnlockIds', 'flaggedApolloMessageIds', 'optionalSkipped']) if (!Array.isArray(s[k])) return false;
-      for (const k of ['envelopeReadMode', 'suspectStatuses', 'suspectNotes', 'puzzleStates', 'evidenceNotes', 'inventory', 'cheeseNames', 'preferences', 'finale', 'manualUnlockAt', 'triggersUsed']) if (!isObj(s[k])) return false;
+      for (const k of ['envelopeReadMode', 'suspectStatuses', 'suspectNotes', 'caseNotes', 'puzzleStates', 'evidenceNotes', 'inventory', 'cheeseNames', 'preferences', 'finale', 'manualUnlockAt', 'triggersUsed']) if (!isObj(s[k])) return false;
       if (s.started && seqIndex(s) < 0) return false;
       if (!s.started && s.position !== null) return false;
       const f = s.finale;
@@ -95,6 +95,7 @@
       if (isObj(s) && s.schemaVersion === SCHEMA) {
         if (!isObj(s.manualUnlockAt)) s.manualUnlockAt = {};
         if (!isObj(s.triggersUsed)) s.triggersUsed = {};
+        if (!isObj(s.caseNotes)) s.caseNotes = {};   // added in build 13 (II.4 answers)
         return valid(s) ? s : null;
       }
       if (!isObj(s) || s.schemaVersion !== 1 || typeof s.started !== 'boolean') return null;
@@ -361,6 +362,25 @@
       if (t.trim()) n.suspectNotes[god] = t; else delete n.suspectNotes[god];
       return n;
     }
+    // II.4 written answers (Case notes on the board). Key: card id and question number. Never graded.
+    const questionCards = seq.filter((x) => Array.isArray(x.card.questions)).map((x) => x.card)
+      .filter((c, i, a) => a.findIndex((d) => d.id === c.id) === i);
+    function caseNoteKeys(s) {
+      // Only questions Leo has reached, in play order (hidden, not deleted, after a Restore to an earlier scene).
+      const out = [];
+      questionCards.forEach((c) => { if (s.visitedCardIds.indexOf(c.id) >= 0) c.questions.forEach((q, i) => out.push({ key: c.id + ':' + i, card: c.id, index: i, question: q.text || q })); });
+      return out;
+    }
+    function setCaseNote(s, key, text) {
+      const m = /^(.+):(\d+)$/.exec(String(key || ''));
+      const c = m && questionCards.find((x) => x.id === m[1]);
+      if (!c || !c.questions[+m[2]] || s.visitedCardIds.indexOf(c.id) < 0) return null;
+      const n = clone(s);
+      if (!isObj(n.caseNotes)) n.caseNotes = {};
+      const t = String(text || '').slice(0, 600);
+      if (t.trim()) n.caseNotes[key] = t; else delete n.caseNotes[key];
+      return n;
+    }
     function setItem(s, id, status) {
       if (!feastAvailable(s) || !C.inventory.items.some((x) => x.id === id) || !C.inventory.statuses.some((x) => x.id === status)) return null;
       const n = clone(s); n.inventory[id] = status; return n;
@@ -428,7 +448,7 @@
       const at = C.playOrder.indexOf(sceneId);
       if (at < 0) return null;
       const n = start(s);
-      ['suspectStatuses', 'suspectNotes', 'flaggedApolloMessageIds', 'evidenceNotes', 'inventory', 'cheeseNames'].forEach((k) => { n[k] = clone(s[k]); });
+      ['suspectStatuses', 'suspectNotes', 'caseNotes', 'flaggedApolloMessageIds', 'evidenceNotes', 'inventory', 'cheeseNames'].forEach((k) => { n[k] = clone(s[k] || {}); });
       n.shortOnTime = !!s.shortOnTime;
       const target = sceneId in firstIndexOfScene ? firstIndexOfScene[sceneId] : seq.length - 1;
       let guard = 0;
@@ -497,7 +517,7 @@
       skippable, isStopCard, showsPaperCue, puzzleState, canAdvance, cardReady,
       next, skip, canUnlock, FINALE_DOCS, chooseEnvelope, answer, choose, hint, override, norm,
       deskAvailable, deskOpen, deskLeave, deskLetterIds, toggleFlag, setEvidenceNote,
-      boardAvailable, feastAvailable, setSuspect, setSuspectNote, setItem, setCheeseName,
+      boardAvailable, feastAvailable, setSuspect, setSuspectNote, caseNoteKeys, setCaseNote, setItem, setCheeseName,
       setShortOnTime, setPref, triggerAvailable, trigger, unlock, controlAvailable, finaleControl, restore, reset, docMd
     };
   }

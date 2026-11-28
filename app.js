@@ -3,7 +3,7 @@
 // (story text from the master, interface wording from interface.json). Documents render through
 // doc-render.js, the same templates as the printed pack.
 (function () {
-  const BUILD = "M4-05b8918";
+  const BUILD = "M4-2c62598";
   const FILES = ["index.html", "tokens.css", "documents.css", "styles.css", "content.js", "art.js", "doc-render.js", "engine.js", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "atkinson-hyperlegible-latin-400-normal.woff2", "atkinson-hyperlegible-latin-700-normal.woff2", "cinzel-latin-400-normal.woff2", "cinzel-latin-700-normal.woff2", "illus-crime-scene.webp", "bg-olympus.webp", "picture-cheese.webp", "picture-envelopes.webp", "picture-feast.webp", "picture-garden-path.webp", "picture-gods-among-us.webp", "picture-hearth-doors.webp", "picture-morning-tea.webp", "picture-olympus-post.webp", "picture-provisions.webp", "picture-restoration.webp", "picture-strawberries.webp", "picture-visitor-permit.webp", "portrait-apollo.webp", "portrait-eris.webp", "portrait-hephaestus.webp", "portrait-hermes.webp", "portrait-hestia.webp", "portrait-iris.webp"];
   const CACHE = 'case001-' + BUILD;
   const C = window.CASE_CONTENT;
@@ -78,8 +78,11 @@
     if (!(opts && opts.noSettle) && Date.now() - ui.shownAt < SETTLE_MS) return;
     const n = fn(state);
     if (!n) return;
-    if (commit(n)) { if (!(opts && opts.keepBack)) ui.back = 0; }
+    const before = solvedCount(state);
+    let ok = false;
+    if (commit(n)) { ok = true; if (!(opts && opts.keepBack)) ui.back = 0; }
     render();
+    if (ok && solvedCount(state) > before) { ui.confettiAt = Date.now(); confetti(); }
   }
 
   // ------------------------------------------------------------------ PIN and recovery code
@@ -173,14 +176,56 @@
   }
   function docEl(doc, opts) {
     const md = E.docMd(state, doc);
-    const el = linkPlayMail(D.renderDocument(doc, Object.assign({ optionalLabel: T.labels.optional, artLabels: T.art || {}, mdOverride: md, portraitNames: T.portraitNames }, opts || {})));
+    const el = linkPlayMail(D.renderDocument(doc, Object.assign({ optionalLabel: null, artLabels: T.art || {}, mdOverride: md, portraitNames: T.portraitNames }, opts || {})));
+    if (doc.id === 'statement-hermes' && T.labels.storyCattle) addStory(el, T.labels.storyCattle, T.labels.storyCattleText);
     return doc.id === 'case-rules' ? addLineUp(el) : el;
   }
+  // A tap-to-open background note (a myth Leo may not know). Not evidence; no clue in it.
+  function addStory(el, title, text) {
+    const d = h('details', { class: 'story-note' },
+      h('summary', null, h('span', { class: 'story-i', 'aria-hidden': 'true' }, 'i'), h('span', null, title)),
+      h('p', null, text));
+    (el.querySelector('article') || el).appendChild(d);
+    return el;
+  }
+  // Written answers (II.4). Saved as Leo types; shown again under Case notes on the board.
+  function answerBox(key, value) {
+    const id = 'casenote-' + key.replace(/[^A-Za-z0-9]/g, '-');
+    const ta = h('textarea', { id, rows: '2', maxlength: '600', autocomplete: 'off', spellcheck: 'true', class: 'case-answer' });
+    ta.value = value || '';
+    const saved = h('span', { class: 'saved', role: 'status' });
+    let t = null;
+    const save = () => { clearTimeout(t); t = null; const n = E.setCaseNote(state, key, ta.value); if (n && saveQuiet(n)) saved.textContent = T.labels.noteSaved; };
+    ta.addEventListener('input', () => { saved.textContent = ''; clearTimeout(t); t = setTimeout(save, 600); });
+    ta.addEventListener('blur', () => { if (t) save(); });
+    return h('div', { class: 'note case-note' }, h('label', { for: id }, T.labels.yourAnswer), ta, saved);
+  }
+  // Short burst of confetti on a right answer. Purely decorative; off when the phone asks for reduced motion.
+  function confetti() {
+    try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) { return; }
+    const old = document.querySelector('.confetti'); if (old) old.remove();
+    const layer = h('div', { class: 'confetti', 'aria-hidden': 'true' });
+    const colours = ['#d7bb81', '#b99a54', '#c0392b', '#e67e22', '#f1c40f', '#27ae60', '#2e86c1', '#8e44ad', '#fbf3e6'];
+    for (let i = 0; i < 70; i++) {
+      const bit = document.createElement('span');
+      bit.style.left = (Math.random() * 100) + '%';
+      bit.style.background = colours[i % colours.length];
+      bit.style.animationDelay = (Math.random() * 0.35) + 's';
+      bit.style.animationDuration = (1.4 + Math.random() * 0.9) + 's';
+      bit.style.setProperty('--drift', ((Math.random() - 0.5) * 160) + 'px');
+      bit.style.setProperty('--spin', (Math.random() * 720 - 360) + 'deg');
+      if (i % 3 === 0) bit.className = 'round';
+      layer.appendChild(bit);
+    }
+    document.body.appendChild(layer);
+    setTimeout(() => layer.remove(), 2600);
+  }
+  const solvedCount = (s) => Object.keys(s.puzzleStates || {}).filter((k) => s.puzzleStates[k] && s.puzzleStates[k].status === 'solved').length;
   // Text stored on a card (not a document): rendered in the same template family, no words added.
   function textCard(id, md, opts) {
     opts = opts || {};
     const tpl = opts.speaker === 'hestia' ? 'hestia-letter' : 'screen-title';
-    return D.renderDocument({ id, template: tpl, md, essential: opts.essential }, { optionalLabel: T.labels.optional, onButton: opts.onButton });
+    return D.renderDocument({ id, template: tpl, md, essential: opts.essential }, { optionalLabel: null, onButton: opts.onButton });
   }
   // A line someone says inside a puzzle card (success, wrong answer, hint): text only, with the speaker's mark.
   function lineEl(line, cls) {
@@ -388,9 +433,11 @@
       const d = docsById[card.doc];
       parts.push(docEl(Object.assign({}, d, { essential: card.essential }), { context: 'case' }));
     } else if (card.questions) {
-      parts.push(h('p', { class: 'cue' }, T.labels.answerAloud));
-      parts.push(textCard(card.id, card.questions.map((q) => '- ' + q).join('\n'), { essential: card.essential }));
+      const qc = textCard(card.id, card.questions.map((q) => '- ' + q).join('\n'), { essential: card.essential });
+      if (live) qc.querySelectorAll('li').forEach((li, i) => li.appendChild(answerBox(card.id + ':' + i, (state.caseNotes || {})[card.id + ':' + i])));
+      parts.push(qc);
     } else if (card.action === 'open-board') {
+      if (T.labels.boardIntro) parts.push(h('p', { class: 'cue board-intro' }, T.labels.boardIntro));
       parts.push(textCard(card.id, C.board.prompt + '\n\n' + C.board.footer, { essential: card.essential }));
       parts.push(btn(T.nav.board, () => go('board'), { class: 'wide' }));
     } else if (card.promptKey) {
@@ -496,7 +543,8 @@
   function saveQuiet(n) { if (!n) return false; const ok = commit(n); return ok; }
   function renderBoard() {
     const b = C.board;
-    const box = h('div', { class: 'board' }, h('h1', { class: 'screen-title' }, T.nav.board), lineUp(), h('p', { class: 'board-prompt' }, b.prompt));
+    const box = h('div', { class: 'board' }, h('h1', { class: 'screen-title' }, T.nav.board),
+      T.labels.boardIntro ? h('p', { class: 'board-intro' }, T.labels.boardIntro) : null, lineUp(), h('p', { class: 'board-prompt' }, b.prompt));
     b.order.forEach((god) => {
       const cur = state.suspectStatuses[god] || (b.statuses.find((x) => x.default) || b.statuses[0]).id;
       const link = b.statementLinks[god];
@@ -512,6 +560,12 @@
         noteEditor('note-' + god, state.suspectNotes[god], (v) => saveQuiet(E.setSuspectNote(state, god, v))));
       box.appendChild(card);
     });
+    const notes = E.caseNoteKeys(state);
+    if (notes.length) {
+      const cn = h('section', { class: 'case-notes' }, h('h2', null, T.labels.caseNotes));
+      notes.forEach((x) => cn.appendChild(h('div', { class: 'case-note-item' }, h('p', { class: 'case-q' }, x.question), answerBox(x.key, (state.caseNotes || {})[x.key]))));
+      box.appendChild(cn);
+    }
     box.appendChild(h('p', { class: 'board-footer' }, b.footer));
     box.appendChild(h('p', { class: 'small' }, T.labels.notesPrivate));
     root.appendChild(topbar(true));
