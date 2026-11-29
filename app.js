@@ -3,7 +3,7 @@
 // (story text from the master, interface wording from interface.json). Documents render through
 // doc-render.js, the same templates as the printed pack.
 (function () {
-  const BUILD = "M4-8f4de0d";
+  const BUILD = "M4-acbd041";
   const FILES = ["index.html", "tokens.css", "documents.css", "styles.css", "content.js", "art.js", "doc-render.js", "engine.js", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "atkinson-hyperlegible-latin-400-normal.woff2", "atkinson-hyperlegible-latin-700-normal.woff2", "cinzel-latin-400-normal.woff2", "cinzel-latin-700-normal.woff2", "recap.html", "clip-i2-hestia-cold-hearth.mp4", "clip-i2-hestia-cold-hearth-poster.webp", "clip-ii3-eris-objects.mp4", "clip-ii3-eris-objects-poster.webp", "clip-iv1-hermes-remembered.mp4", "clip-iv1-hermes-remembered-poster.webp", "clip-v2-apollo-broadcast.mp4", "clip-v2-apollo-broadcast-poster.webp", "clip-v6-apollo-impossible.mp4", "clip-v6-apollo-impossible-poster.webp", "clip-v10-hestia-restored.mp4", "clip-v10-hestia-restored-poster.webp", "clip-i8-dionysus-strawberries.mp4", "clip-i8-dionysus-strawberries-poster.webp", "clip-ii2-demeter-bread.mp4", "clip-ii2-demeter-bread-poster.webp", "clip-iii1-hephaestus-chocolate.mp4", "clip-iii1-hephaestus-chocolate-poster.webp", "clip-iii5-hephaestus-yes-no-no.mp4", "clip-iii5-hephaestus-yes-no-no-poster.webp", "clip-iv2-eris-cheese.mp4", "clip-iv2-eris-cheese-poster.webp", "clip-iv9-iris-post-office.mp4", "clip-iv9-iris-post-office-poster.webp", "clip-v7-eris-congrats.mp4", "clip-v7-eris-congrats-poster.webp", "clip-v7-hermes-congrats.mp4", "clip-v7-hermes-congrats-poster.webp", "clip-v7-hephaestus-congrats.mp4", "clip-v7-hephaestus-congrats-poster.webp", "clip-v7-iris-congrats.mp4", "clip-v7-iris-congrats-poster.webp", "clip-v8-hestia-farewell.mp4", "clip-v8-hestia-farewell-poster.webp", "illus-crime-scene.webp", "bg-olympus.webp", "picture-cheese.webp", "picture-envelopes.webp", "picture-feast.webp", "picture-hearth-doors.webp", "picture-morning-tea.webp", "picture-olympus-post.webp", "picture-provisions.webp", "picture-strawberries.webp", "picture-visitor-permit.webp", "portrait-apollo.webp", "portrait-apollo-2.webp", "portrait-demeter.webp", "portrait-eris.webp", "portrait-hephaestus.webp", "portrait-hermes.webp", "portrait-hestia.webp", "portrait-iris.webp"];
   const CACHE = 'case001-' + BUILD;
   const C = window.CASE_CONTENT;
@@ -492,7 +492,8 @@
       parts.push(h('div', { class: 'cue big', role: 'status' }, h('p', null, T.paperCues[card.paperCue])));
     } else if (card.doc) {
       const d = docsById[card.doc];
-      const el = docEl(Object.assign({}, d, { essential: card.essential }), { context: 'case', noPicture: !!(opts.joined || opts.noPicture) });
+      // A card with a clip shows no picture (Session 26): the clip is the card's one image. Archive copies keep theirs.
+      const el = docEl(Object.assign({}, d, { essential: card.essential }), { context: 'case', noPicture: !!(opts.joined || opts.noPicture || card.clip) });
       if (card.stamp && reveal) { el.classList.add('is-held'); held = el; }
       parts.push(el);
     } else if (card.destination) {
