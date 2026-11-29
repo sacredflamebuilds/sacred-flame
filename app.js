@@ -3,8 +3,8 @@
 // (story text from the master, interface wording from interface.json). Documents render through
 // doc-render.js, the same templates as the printed pack.
 (function () {
-  const BUILD = "M4-b0a3c28";
-  const FILES = ["index.html", "tokens.css", "documents.css", "styles.css", "content.js", "art.js", "doc-render.js", "engine.js", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "atkinson-hyperlegible-latin-400-normal.woff2", "atkinson-hyperlegible-latin-700-normal.woff2", "cinzel-latin-400-normal.woff2", "cinzel-latin-700-normal.woff2", "illus-crime-scene.webp", "bg-olympus.webp", "picture-cheese.webp", "picture-envelopes.webp", "picture-feast.webp", "picture-garden-path.webp", "picture-hearth-doors.webp", "picture-morning-tea.webp", "picture-olympus-post.webp", "picture-provisions.webp", "picture-restoration.webp", "picture-strawberries.webp", "picture-visitor-permit.webp", "portrait-apollo.webp", "portrait-demeter.webp", "portrait-eris.webp", "portrait-hephaestus.webp", "portrait-hermes.webp", "portrait-hestia.webp", "portrait-iris.webp"];
+  const BUILD = "M4-74fa20d";
+  const FILES = ["index.html", "tokens.css", "documents.css", "styles.css", "content.js", "art.js", "doc-render.js", "engine.js", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "atkinson-hyperlegible-latin-400-normal.woff2", "atkinson-hyperlegible-latin-700-normal.woff2", "cinzel-latin-400-normal.woff2", "cinzel-latin-700-normal.woff2", "recap.html", "clip-i2-hestia-cold-hearth.mp4", "clip-i2-hestia-cold-hearth-poster.webp", "clip-ii3-eris-objects.mp4", "clip-ii3-eris-objects-poster.webp", "clip-iv1-hermes-remembered.mp4", "clip-iv1-hermes-remembered-poster.webp", "clip-v2-apollo-broadcast.mp4", "clip-v2-apollo-broadcast-poster.webp", "clip-v6-apollo-impossible.mp4", "clip-v6-apollo-impossible-poster.webp", "clip-v10-hestia-restored.mp4", "clip-v10-hestia-restored-poster.webp", "illus-crime-scene.webp", "bg-olympus.webp", "picture-cheese.webp", "picture-congrats-eris.webp", "picture-congrats-hephaestus.webp", "picture-congrats-hermes.webp", "picture-congrats-iris.webp", "picture-envelopes.webp", "picture-feast.webp", "picture-hearth-doors.webp", "picture-morning-tea.webp", "picture-olympus-post.webp", "picture-provisions.webp", "picture-strawberries.webp", "picture-visitor-permit.webp", "portrait-apollo.webp", "portrait-apollo-2.webp", "portrait-demeter.webp", "portrait-eris.webp", "portrait-hephaestus.webp", "portrait-hermes.webp", "portrait-hestia.webp", "portrait-iris.webp"];
   const CACHE = 'case001-' + BUILD;
   const C = window.CASE_CONTENT;
   const T = C.interface;
@@ -174,13 +174,13 @@
     return el;
   }
   // Written answers (II.4). Saved as Leo types; shown again under Case notes on the board.
-  function answerBox(key, value) {
+  function answerBox(key, value, savedLabel) {
     const id = 'casenote-' + key.replace(/[^A-Za-z0-9]/g, '-');
     const ta = h('textarea', { id, rows: '2', maxlength: '600', autocomplete: 'off', spellcheck: 'true', class: 'case-answer' });
     ta.value = value || '';
     const saved = h('span', { class: 'saved', role: 'status' });
     let t = null;
-    const save = () => { clearTimeout(t); t = null; const n = E.setCaseNote(state, key, ta.value); if (n && saveQuiet(n)) saved.textContent = T.labels.noteSaved; };
+    const save = () => { clearTimeout(t); t = null; const n = E.setCaseNote(state, key, ta.value); if (n && saveQuiet(n)) saved.textContent = savedLabel || T.labels.noteSaved; };
     ta.addEventListener('input', () => { saved.textContent = ''; clearTimeout(t); t = setTimeout(save, 600); });
     ta.addEventListener('blur', () => { if (t) save(); });
     return h('div', { class: 'note case-note' }, h('label', { for: id }, T.labels.yourAnswer), ta, saved);
@@ -205,6 +205,35 @@
     document.body.appendChild(layer);
     setTimeout(() => layer.remove(), 2600);
   }
+  // ------------------------------------------------------------------ clips (master v1.7, Session 19)
+  // Each clip sits at the top of its card and plays from Leo's tap, with sound. A replay icon (no words) sits
+  // under it. When the phone asks for reduced motion it never starts by itself: first frame, plays on tap.
+  const reducedMotion = () => { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return true; } };
+  const REPLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>';
+  let lastTapAt = 0;
+  ['pointerdown', 'click', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { lastTapAt = Date.now(); }, { capture: true, passive: true }));
+  const fromTap = () => Date.now() - lastTapAt < 2500;
+  function clipBlock(card, autoplay, onDone) {
+    const info = (C.clips || {})[card.clip];
+    if (!info) return null;
+    const v = h('video', { class: 'clip-video', src: info.src, poster: info.poster, preload: 'auto', playsinline: '', 'webkit-playsinline': '',
+      disablepictureinpicture: '', controlslist: 'nodownload nofullscreen noremoteplayback', 'data-clip': card.clip, 'aria-hidden': 'true' });
+    v.playsInline = true; v.muted = false;
+    const done = () => { if (onDone) { const f = onDone; onDone = null; f(); } };
+    v.addEventListener('ended', done);
+    v.addEventListener('error', done);
+    v.addEventListener('click', () => { if (v.paused) { v.play().catch(done); } else { v.pause(); done(); } });
+    const replay = h('button', { type: 'button', class: 'clip-replay', on: { click: () => { v.currentTime = 0; v.play().catch(() => {}); } } });
+    replay.innerHTML = REPLAY_ICON;
+    const box = h('figure', { class: 'clip', 'data-clip': card.clip }, v, h('div', { class: 'clip-bar' }, replay));
+    if (autoplay && !reducedMotion()) {
+      setTimeout(() => { if (v.isConnected) v.play().catch(done); }, card.stamp ? 1300 : 0);
+      if (onDone) setTimeout(done, 15000); // never hold the confession if the clip stalls
+    }
+    else setTimeout(done, 0);
+    return box;
+  }
+  function stopClips() { document.querySelectorAll('video.clip-video').forEach((v) => { try { v.pause(); } catch (e) { /* gone */ } }); }
   const solvedCount = (s) => Object.keys(s.puzzleStates || {}).filter((k) => s.puzzleStates[k] && s.puzzleStates[k].status === 'solved').length;
   // Text stored on a card (not a document): rendered in the same template family, no words added.
   function textCard(id, md, opts) {
@@ -252,6 +281,7 @@
   let firstShow = false;
   function render() {
     document.documentElement.className = 'size-' + ((state.preferences && state.preferences.textSize) || 'medium');
+    if (ui.mode !== 'case') stopClips();
     root.textContent = '';
     let key;
     if (!lock || !lock.setupComplete) { renderSetup(); key = 'setup-' + ui.setupStep; }
@@ -281,7 +311,6 @@
   }
 
   // ------------------------------------------------------------------ the case: one card per screen
-  const envNumber = (env) => env.replace(/^E/, '');
   function hintsBlock(card, live) {
     if (C.askHestiaCards.indexOf(card.id) < 0) return null;
     const p = C.puzzles[card.puzzle];
@@ -373,21 +402,28 @@
         on: { click: () => act((s) => E.choose(s, card.id, o.id), { noSettle: true }) }
       }, o.text))));
   }
+  // Master v1.7: envelope records are paper only. Leo reads them, then taps this one button, which moves on.
   function releaseBlock(card, live) {
-    const env = card.envelopeRelease;
-    const mode = state.envelopeReadMode[env];
-    const fin = env === 'FINAL';
-    if (!mode) {
-      if (!live) return null;
-      return h('div', { class: 'row release' },
-        btn(T.buttons.readOnPaper, () => act((s) => E.chooseEnvelope(s, card.id, 'paper'), { noSettle: true })),
-        btn(T.buttons.readHere, () => act((s) => E.chooseEnvelope(s, card.id, 'screen'), { noSettle: true }), { class: 'primary' }));
+    if (!live || state.envelopeReadMode[card.envelopeRelease]) return null;
+    return btn(T.buttons.readEvidence, () => act((s) => { const n = E.readEvidence(s, card.id); return n && E.next(n, card.id); }),
+      { class: 'primary wide read-evidence' });
+  }
+  // Master v1.7 V.5: the Mortal Council name box. Leo types the thief's name after his spoken case.
+  function nameBlock(card, live) {
+    if (!live || state.finale.stage !== 'council') return null;
+    const ps = E.puzzleState(state, card.puzzle || 'V.5');
+    const inp = h('input', { id: 'name-thief', type: 'text', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'go' });
+    if (ps.lastResult === 'wrong' && ps.lastResponse) inp.value = ps.lastResponse;
+    const submit = () => act((s) => E.nameThief(s, card.id, inp.value), { noSettle: true });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+    inp.addEventListener('focus', () => setTimeout(() => inp.scrollIntoView({ block: 'center' }), 300));
+    const out = [h('form', { class: 'answer name-thief', on: { submit: (e) => { e.preventDefault(); submit(); } } },
+      h('label', { for: 'name-thief' }, T.labels.nameBox), inp, h('button', { class: 'primary', type: 'submit' }, T.buttons.nameSubmit))];
+    if (ps.lastResult === 'wrong') {
+      const pr = C.finale.prompts.find((x) => x.promptKey === (C.puzzles[card.puzzle || 'V.5'] || {}).wrongPrompt);
+      if (pr) out.push(h('section', { class: 'result wrong', role: 'alert' }, lineEl({ speaker: 'hestia', text: pr.text }, 'wrong')));
     }
-    const n = envNumber(env);
-    const lines = mode === 'paper'
-      ? [fin ? T.paperCues['open-final'] : fmt(T.paperCues['open-envelope'], { n }), fin ? T.release.paperChosenFinal : fmt(T.release.paperChosen, { n })]
-      : [fin ? T.release.screenChosenFinal : fmt(T.release.screenChosen, { n })];
-    return h('div', { class: 'cue', role: 'status' }, lines.map((l) => h('p', null, l)));
+    return out;
   }
   function deskBlock(card, live) {
     if (!live) return state.deskStatus === 'reviewed' ? h('p', { class: 'cue' }, T.labels.deskReviewed) : null;
@@ -403,6 +439,18 @@
     const parts = [];
     opts = opts || {};
     const transition = live && firstShow && ((docsById[card.doc] || {}).transition || card.transition);
+    // V.6 Branch A (master v1.7): CASE SOLVED stamp, then the clip, then the confession with a short shake.
+    const reveal = !!(card.stamp && live && firstShow && fromTap() && !reducedMotion());
+    let held = null;
+    if (card.stamp) parts.push(h('div', { class: 'case-solved' + (reveal ? ' is-new' : ''), role: 'status' }, h('span', null, T.labels.caseSolved)));
+    if (card.clip) {
+      const autoplay = live && firstShow && fromTap();
+      parts.push(clipBlock(card, autoplay, reveal ? () => { if (held) { held.classList.remove('is-held'); held.classList.add('shake'); } } : null));
+    }
+    if (card.picture) {
+      const img = D.pictureImg('picture-' + card.picture);
+      if (img) parts.push(h('figure', { class: 'scene-picture card-picture', 'aria-hidden': 'true' }, img));
+    }
     if (card.screen) {
       const doc = { id: card.screen, template: 'screen-title', md: C.screens[card.screen], essential: card.essential };
       const el = D.renderDocument(doc, { onButton, context: 'case' });
@@ -413,14 +461,20 @@
       // Wordless optional picture (A11). Only reached when the picture ships (engine skips it otherwise).
       const img = D.pictureImg('picture-' + card.illustration);
       if (img) parts.push(h('figure', { class: 'scene-picture card-picture', role: 'img', 'aria-label': (T.art || {})[card.illustration] || '' }, img));
-    } else if (card.doc && E.showsPaperCue(state, card)) {
+    } else if (E.showsPaperCue(state, card)) {
       parts.push(h('div', { class: 'cue big', role: 'status' }, h('p', null, T.paperCues[card.paperCue])));
     } else if (card.doc) {
       const d = docsById[card.doc];
-      parts.push(docEl(Object.assign({}, d, { essential: card.essential }), { context: 'case', noPicture: !!opts.joined }));
+      const el = docEl(Object.assign({}, d, { essential: card.essential }), { context: 'case', noPicture: !!opts.joined });
+      if (card.stamp && reveal) { el.classList.add('is-held'); held = el; }
+      parts.push(el);
+    } else if (card.destination) {
+      parts.push(h('section', { class: 'result right destination-line' }, lineEl(E.cardText(state, card), 'success')));
+    } else if (card.recap) {
+      parts.push(btn(T.buttons.fullStory, openRecap, { class: 'primary wide full-story' }));
     } else if (card.questions) {
       const qc = textCard(card.id, card.questions.map((q) => '- ' + q).join('\n'), { essential: card.essential });
-      if (live) qc.querySelectorAll('li').forEach((li, i) => li.appendChild(answerBox(card.id + ':' + i, (state.caseNotes || {})[card.id + ':' + i])));
+      if (live) qc.querySelectorAll('li').forEach((li, i) => li.appendChild(answerBox(card.id + ':' + i, (state.caseNotes || {})[card.id + ':' + i], T.labels.savedToBoard)));
       parts.push(qc);
     } else if (card.action === 'open-board') {
       if (T.labels.boardIntro) parts.push(h('p', { class: 'cue board-intro' }, T.labels.boardIntro));
@@ -435,7 +489,8 @@
       parts.push(textCard(card.id, card.text, { speaker: card.speaker, essential: card.essential }));
     }
     if (card.type === 'envelope-release') parts.push(releaseBlock(card, live));
-    if (card.puzzle && C.puzzles[card.puzzle]) {
+    if (card.nameThief) (nameBlock(card, live) || []).forEach((x) => parts.push(x));
+    if (card.puzzle && C.puzzles[card.puzzle] && C.puzzles[card.puzzle].kind !== 'name') {
       const k = C.puzzles[card.puzzle].kind;
       if (k === 'text') textPuzzle(card, live).forEach((x) => parts.push(x));
       else if (k === 'choice') parts.push(choicePuzzle(card, live));
@@ -452,8 +507,20 @@
     return wrap;
   }
 
+  // V.11 (master v1.7): the recap animation, in the app and offline. Its own Play, Pause, Restart and Sound controls.
+  function openRecap() {
+    closeRecap();
+    stopClips();
+    const frame = h('iframe', { src: C.recap, title: T.buttons.fullStory, allow: 'autoplay', class: 'recap-frame' });
+    const layer = h('div', { class: 'recap-layer', role: 'dialog', 'aria-modal': 'true' }, frame,
+      h('div', { class: 'recap-bar' }, btn(T.buttons.close, closeRecap, { class: 'primary recap-close' })));
+    document.body.appendChild(layer);
+    ui.recapOpen = true;
+  }
+  function closeRecap() { const l = document.querySelector('.recap-layer'); if (l) l.remove(); ui.recapOpen = false; }
   function trail() { return state.trail || []; }
   function renderCase() {
+    stopClips();
     const tr = trail();
     if (ui.back > tr.length - 1) ui.back = Math.max(0, tr.length - 1);
     const live = ui.back === 0;
@@ -480,7 +547,9 @@
     root.appendChild(h('main', { class: 'main', tabindex: '-1' }, body,
       saveError ? h('p', { class: 'msg bad', role: 'alert' }, saveError) : null));
     const canNext = live ? E.canAdvance(state) : true;
-    const label = (stop && live) ? T.buttons.backFromStop : (card.advance === 'continue' ? T.buttons.continue : T.buttons.next);
+    const stopBtn = (C.stopButtons || {})[id];
+    const label = (stop && live) ? (stopBtn ? T.buttons[stopBtn] : T.buttons.backFromStop)
+      : (card.advance === 'continue' ? T.buttons.continue : (card.nextLabel ? T.buttons[card.nextLabel] : T.buttons.next));
     // On a stop card the one button moves on; an optional activity there is simply not done.
     const skippable = live && card.essential === false && !state.insert && !stop;
     const nav = h('div', { class: 'cardnav' },
@@ -535,10 +604,21 @@
       h('div', { class: 'row' }, btn(T.buttons.saveNote, () => { if (onSave(ta.value)) { saved.textContent = T.labels.noteSaved; } }), saved));
   }
   function saveQuiet(n) { if (!n) return false; const ok = commit(n); return ok; }
+  // Board My notes (master v1.7): free text, saved as Leo types, never checked or graded.
+  function myNotesBox() {
+    const ta = h('textarea', { id: 'my-notes', rows: '5', maxlength: '3000', autocomplete: 'off', spellcheck: 'true', class: 'my-notes' });
+    ta.value = state.myNotes || '';
+    const saved = h('span', { class: 'saved', role: 'status' });
+    let tm = null;
+    const save = () => { clearTimeout(tm); tm = null; if (saveQuiet(E.setMyNotes(state, ta.value))) saved.textContent = T.labels.noteSaved; };
+    ta.addEventListener('input', () => { saved.textContent = ''; clearTimeout(tm); tm = setTimeout(save, 600); });
+    ta.addEventListener('blur', () => { if (tm) save(); });
+    return h('section', { class: 'my-notes-box note' }, h('h2', null, h('label', { for: 'my-notes' }, T.labels.myNotes)), ta, saved);
+  }
   function renderBoard() {
     const b = C.board;
     const box = h('div', { class: 'board' }, h('h1', { class: 'screen-title' }, T.nav.board),
-      T.labels.boardIntro ? h('p', { class: 'board-intro' }, T.labels.boardIntro) : null, lineUp(), h('p', { class: 'board-prompt' }, b.prompt));
+      T.labels.boardIntro ? h('p', { class: 'board-intro' }, T.labels.boardIntro) : null, myNotesBox(), lineUp(), h('p', { class: 'board-prompt' }, b.prompt));
     b.order.forEach((god) => {
       const cur = state.suspectStatuses[god] || (b.statuses.find((x) => x.default) || b.statuses[0]).id;
       const link = b.statementLinks[god];
@@ -834,7 +914,7 @@
     ui.restoreTarget = null; ui.resetOpen = false; ui.flash = '';
     render();
   }
-  function lockParent() { if (ui.mode === 'parent' || ui.mode === 'pin') returnToInvestigator(); }
+  function lockParent() { stopClips(); if (ui.mode === 'parent' || ui.mode === 'pin') returnToInvestigator(); }
   // A parent action: save, stay in parent controls.
   function pact(fn) {
     const n = fn(state);
@@ -891,6 +971,8 @@
     const box = h('section', { class: 'finale' }, h('h2', null, T.parent.hearing),
       h('p', null, T.parent.stageLabel + ': ' + (T.parent.stages[f.stage] || f.stage)),
       h('p', null, T.parent.promptsOffered + ': ' + (f.promptsOffered.length ? f.promptsOffered.map((k) => C.finale.prompts.find((p) => p.promptKey === k).parentLabel).join(', ') : T.parent.none)));
+    const nps = E.puzzleState(state, 'V.5');
+    if (nps.attemptCount) box.appendChild(h('p', null, T.parent.nameTried + ': ' + nps.attemptCount + (nps.lastResponse ? ' · ' + nps.lastResponse : '')));
     const ctl = (id) => C.finale.controls.find((x) => x.id === id);
     const can = (id, key) => !!E.finaleControl(state, id, key);
     const go2 = (id, key, toLeo) => () => { const n = E.finaleControl(state, id, key); if (n && commit(n)) { if (toLeo) returnToInvestigator(); else render(); } };
@@ -1022,6 +1104,7 @@
 
   function handleBack() {
     if (!lock || !lock.setupComplete) return false;
+    if (ui.recapOpen) { closeRecap(); return true; }
     if (ui.mode === 'parent' || ui.mode === 'pin') { returnToInvestigator(); return true; }
     if (ui.mode === 'doc') { go(ui.docReturn); return true; }
     if (ui.mode === 'desk') { go(ui.deskReturn); return true; }

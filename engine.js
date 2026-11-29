@@ -50,8 +50,11 @@
     const arrivalReleases = (id) => (rel.card[id] || []).concat(firstOfScene(id) ? (rel.scene[sceneOfCard[id]] || []) : []);
     const deskLetters = (() => { const c = seq.find((x) => x.card.type === 'evidence-desk'); return c ? c.card.letters.slice() : []; })();
     const deskFrom = firstIndexOfScene['IV.8'];
-    // Documents released only by finale cards (confession, recovery branches, restoration) are never unlockable by hand (A9).
-    const FINALE_DOCS = C.docs.filter((d) => (d.release.anyOf || []).length && d.release.anyOf.every((e) => e.event === 'card-reached' && sceneOfCard[e.card] === 'V.6')).map((d) => d.id);
+    // Documents released only after the hearing (confession, recovery branches, and from v1.7 the break card, restoration,
+    // feast, congratulations and farewell) are never unlockable by hand (A9): each of them names the thief.
+    const FINALE_DOCS = C.docs.filter((d) => (d.release.anyOf || []).length && d.release.anyOf.every((e) => e.event === 'card-reached' && !(e.card in seqIndexOfCard))).map((d) => d.id);
+    // Master v1.7: official records are paper only. They never ship, except Iris's verification on the IV.4 card (Session 20).
+    const isPaper = (id) => !!(docsById[id] && docsById[id].paperOnly);
     // Where an event happened, for Restore to scene: the linear index, or past the end once the hearing has begun.
     const atIndex = (s) => (s.finale.stage ? seq.length : seqIndex(s));   // the desk opens from the archive any time after IV.6 (A21)
     const boardFrom = seqIndexOfCard['I.5-c5'];
@@ -67,7 +70,7 @@
         envelopeReadMode: {}, suspectStatuses: {}, suspectNotes: {}, caseNotes: {},
         puzzleStates: {}, flaggedApolloMessageIds: [], evidenceNotes: {},
         deskStatus: 'available', inventory: {}, cheeseNames: {},
-        searchAuthorised: false, finale: freshFinale(), insert: null,
+        searchAuthorised: false, finale: freshFinale(), insert: null, myNotes: '',
         manualUnlockAt: {}, triggersUsed: {},
         optionalSkipped: [], shortOnTime: false,
         preferences: prefs || { picnicOverride: false, textSize: 'medium' },
@@ -88,6 +91,7 @@
       if (f.stage && f.stage !== 'prompt' && !F.stages[f.stage].cards[f.cardIndex]) return false;
       if (f.stage && seqIndex(s) !== seq.length - 1) return false;
       if (s.insert !== null && !docsById[s.insert]) return false;
+      if (s.myNotes !== undefined && typeof s.myNotes !== 'string') return false;
       return true;
     }
     // Saves from an earlier build (M1/M2, schema 1) are upgraded, never discarded (plan 4.3).
@@ -96,6 +100,7 @@
         if (!isObj(s.manualUnlockAt)) s.manualUnlockAt = {};
         if (!isObj(s.triggersUsed)) s.triggersUsed = {};
         if (!isObj(s.caseNotes)) s.caseNotes = {};   // added in build 13 (II.4 answers)
+        if (typeof s.myNotes !== 'string') s.myNotes = '';   // added for master v1.7 (board My notes)
         return valid(s) ? s : null;
       }
       if (!isObj(s) || s.schemaVersion !== 1 || typeof s.started !== 'boolean') return null;
@@ -149,7 +154,6 @@
     function baseSkippable(s, card) {
       if (card.essential === false && s.shortOnTime) return true;
       if (card.illustration && (C.illustrations || []).indexOf(card.illustration) < 0) return true; // optional art not drawn (A11, 6.2)
-      if (card.paperSkippable && s.envelopeReadMode[card.paperSkippable] === 'paper' && !card.paperCue) return true;
       return false;
     }
     // Real-world stops (content/stops.json): the stop card is the last card of its group that will be shown.
@@ -181,8 +185,8 @@
       const p = card && card.puzzle && C.puzzles[card.puzzle];
       return !!(p && p.destination && RESOLVED[puzzleState(s, card.puzzle).status]);
     }
-    // On paper, a card that points at a physical item shows the cue instead of the document (IV.5).
-    const showsPaperCue = (s, card) => !!(card.paperCue && card.paperSkippable && s.envelopeReadMode[card.paperSkippable] === 'paper');
+    // A card that points at a folded paper record shows its cue (III.4, IV.5; master v1.7: paper only).
+    const showsPaperCue = (s, card) => !!card.paperCue;
     function puzzleState(s, sid) { return s.puzzleStates[sid] || { status: 'unsolved', hintLevel: 0, attemptCount: 0, lastResponse: null, lastResult: null }; }
     function cardReady(s, card) {
       if (card.advance === 'parent-only') return false;
@@ -264,10 +268,12 @@
       return n;
     }
 
-    // ---------------------------------------------------------------- envelopes (A3)
+    // ---------------------------------------------------------------- envelopes (A3; master v1.7: paper only)
+    // Leo taps "I've read the evidence" once he has read the envelope. Nothing is released on screen.
+    function readEvidence(s, renderedId) { return chooseEnvelope(s, renderedId, 'paper'); }
     function chooseEnvelope(s, renderedId, mode) {
       const c = current(s);
-      if (!c || c.id !== renderedId || s.insert || c.card.type !== 'envelope-release' || (mode !== 'paper' && mode !== 'screen')) return null;
+      if (!c || c.id !== renderedId || s.insert || c.card.type !== 'envelope-release' || mode !== 'paper') return null;
       const env = c.card.envelopeRelease;
       if (s.envelopeReadMode[env]) return null;
       const n = clone(s);
@@ -301,6 +307,31 @@
       n.puzzleStates[lp.sid] = ps;
       if (lp.p.accepted.indexOf(norm(value)) >= 0) resolve(n, lp.sid, 'solved');
       else ps.lastResult = 'wrong';
+      return n;
+    }
+    // Master v1.7 V.5: Leo names the thief on the Mortal Council screen, after his spoken case.
+    // APOLLO (normalised) goes straight to the confession (Branch A). A wrong name shows the neutral
+    // wrong-suspect prompt on the same screen, records it as offered, and keeps the box open. No lockout.
+    function nameThief(s, renderedId, value) {
+      const c = current(s);
+      if (!c || c.id !== renderedId || s.insert || !c.card.nameThief || s.finale.stage !== 'council' || norm(value) === '') return null;
+      const sid = c.card.puzzle || 'V.5';
+      const p = C.puzzles[sid];
+      if (!p) return null;
+      const n = clone(s);
+      const ps = puzzleState(n, sid);
+      ps.attemptCount += 1;
+      ps.lastResponse = String(value).slice(0, 40);
+      if (p.accepted.indexOf(norm(value)) >= 0) {
+        ps.status = 'solved'; ps.lastResult = 'right';
+        n.puzzleStates[sid] = ps;
+        n.finale.promptKey = null;
+        finaleStep(n, 'branchA', 0);
+      } else {
+        ps.lastResult = 'wrong';
+        n.puzzleStates[sid] = ps;
+        addUnique(n.finale.promptsOffered, [p.wrongPrompt]);
+      }
       return n;
     }
     function choose(s, renderedId, option) {
@@ -401,6 +432,13 @@
       if (t.trim()) n.caseNotes[key] = t; else delete n.caseNotes[key];
       return n;
     }
+    // Board My notes (master v1.7): free text, saved as Leo types, never checked. Reset clears it; Restore keeps it.
+    function setMyNotes(s, text) {
+      if (!boardAvailable(s)) return null;
+      const n = clone(s);
+      n.myNotes = String(text || '').slice(0, 3000);
+      return n;
+    }
     function setItem(s, id, status) {
       if (!feastAvailable(s) || !C.inventory.items.some((x) => x.id === id) || !C.inventory.statuses.some((x) => x.id === status)) return null;
       const n = clone(s); n.inventory[id] = status; return n;
@@ -432,7 +470,7 @@
       n.trail.push('insert:' + t.doc);
       return n;
     }
-    const canUnlock = (s, docId) => s.started && !!docsById[docId] && !isVisible(s, docId) && FINALE_DOCS.indexOf(docId) < 0;
+    const canUnlock = (s, docId) => s.started && !!docsById[docId] && !isPaper(docId) && !isVisible(s, docId) && FINALE_DOCS.indexOf(docId) < 0;
     function unlock(s, docId) {
       if (!canUnlock(s, docId)) return null;
       const n = clone(s); n.manualUnlockIds.push(docId); n.manualUnlockAt[docId] = atIndex(s); return n;
@@ -469,6 +507,7 @@
       if (at < 0) return null;
       const n = start(s);
       ['suspectStatuses', 'suspectNotes', 'caseNotes', 'flaggedApolloMessageIds', 'evidenceNotes', 'inventory', 'cheeseNames'].forEach((k) => { n[k] = clone(s[k] || {}); });
+      n.myNotes = typeof s.myNotes === 'string' ? s.myNotes : '';
       n.shortOnTime = !!s.shortOnTime;
       let target = sceneId in firstIndexOfScene ? firstIndexOfScene[sceneId] : seq.length - 1;
       // A scene that opens with a joined card lands on its stop's green screen, which shows that card too.
@@ -478,7 +517,7 @@
         const card = seq[seqIndex(n)].card;
         if (card.type === 'envelope-release' && !n.envelopeReadMode[card.envelopeRelease]) {
           const env = card.envelopeRelease;
-          n.envelopeReadMode[env] = s.envelopeReadMode[env] || 'screen';
+          n.envelopeReadMode[env] = 'paper';
           addUnique(n.releasedItemIds, rel.envelope[env]);
         }
         if (card.puzzle && C.puzzles[card.puzzle]) {
@@ -493,7 +532,8 @@
       }
       if (target > deskFrom && s.deskStatus === 'reviewed') n.deskStatus = 'reviewed';
       // Unlocks and parent notes made before the target stay; later ones are dropped (A8).
-      const cut = sceneId === 'V.7' || sceneId === 'V.8' ? seq.length + 1 : target;
+      const afterHearing = sceneId in F.stageOfScene;
+      const cut = afterHearing ? seq.length + 1 : target;
       const when = (m, k) => (m && k in m ? m[k] : Infinity);
       (s.manualUnlockIds || []).forEach((id) => { if (when(s.manualUnlockAt, id) < cut && !isVisible(n, id)) { n.manualUnlockIds.push(id); n.manualUnlockAt[id] = s.manualUnlockAt[id]; } });
       Object.keys(s.triggersUsed || {}).forEach((tid) => {
@@ -505,11 +545,13 @@
         f.promptsOffered = s.finale.promptsOffered.slice();
         f.branchesUsed = s.finale.branchesUsed.slice();
       }
-      if (sceneId === 'V.7' || sceneId === 'V.8') {
+      if (afterHearing) {
         f.branchesUsed.forEach((b) => { const st = F.branchStage[b]; if (st) F.stages[st].cards.forEach((id) => arrive(n, id, false)); });
         f.resolved = s.finale.resolved || false;
+        if (s.puzzleStates && s.puzzleStates['V.5']) n.puzzleStates['V.5'] = clone(s.puzzleStates['V.5']);
         finaleStep(n, 'branchA', 0);
-        const order = ['branchA', 'restoration', 'congratulations', 'farewell', 'closed'];
+        const order = ['branchA'];
+        for (let st = F.stages.branchA.next; st; st = F.stages[st].next) order.push(st);
         const stop = order.indexOf(F.stageOfScene[sceneId]);
         let g = 0;
         while (order.indexOf(f.stage) < stop && g++ < 50) {
@@ -523,7 +565,13 @@
     }
     function reset(s) { const n = fresh(clone(s.preferences)); n.persistGranted = s.persistGranted; n.saveSeq = s.saveSeq || 0; return n; }
 
-    // The document text a player sees. The only change ever made is the IV.10 picnic line (A16).
+    // The text a player sees. The only change ever made is the picnic line (A16): from v1.7 on the V.9 destination card.
+    function cardText(s, card) {
+      const md = card.text && (card.text.md || card.text.text || card.text);
+      const v = card.variant;
+      if (v && s && s.preferences && s.preferences[v.setting]) return v.with;
+      return md;
+    }
     function docMd(s, doc) {
       const v = doc.variant;
       if (v && s && s.preferences && s.preferences[v.setting]) {
@@ -537,9 +585,9 @@
       SCHEMA, seq, cardById, sceneById, docsById, firstIndexOfScene, seqIndexOfCard, COUNCIL, deskLetters,
       fresh, valid, upgrade, start, current, currentId, cardFor, sceneFor, chapterOf, seqIndex, visibleDocIds, isVisible,
       skippable, isStopCard, isJoined, joinedCards, isDestinationSolved, showsPaperCue, puzzleState, canAdvance, cardReady,
-      next, skip, canUnlock, FINALE_DOCS, chooseEnvelope, answer, choose, hint, override, norm,
+      next, skip, canUnlock, FINALE_DOCS, isPaper, chooseEnvelope, readEvidence, nameThief, answer, choose, hint, override, norm, cardText,
       deskAvailable, deskOpen, deskLeave, deskLetterIds, toggleFlag, setEvidenceNote,
-      boardAvailable, feastAvailable, setSuspect, setSuspectNote, caseNoteKeys, setCaseNote, setItem, setCheeseName,
+      boardAvailable, feastAvailable, setSuspect, setSuspectNote, setMyNotes, caseNoteKeys, setCaseNote, setItem, setCheeseName,
       setShortOnTime, setPref, triggerAvailable, trigger, unlock, controlAvailable, finaleControl, restore, reset, docMd
     };
   }

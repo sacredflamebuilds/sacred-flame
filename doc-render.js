@@ -219,15 +219,13 @@
     'treasury-card': { key: 'picture-cheese' },
     'iris-postal': { key: 'picture-olympus-post' },
     'hestia-provisions': { key: 'picture-provisions' },
-    'hestia-destination': { key: 'picture-garden-path' },
-    'hestia-feast': { key: 'picture-feast' },
     'iris-e04': { key: 'picture-envelopes' },
     'iris-final': { key: 'picture-envelopes' },
     'hestia-farewell': { key: 'bg-olympus' }
   };
-  // The F01 crime scene picture (same picture and A/B/C labels) under every Apollo letter to Leo. All four,
-  // so the picture never marks which letters hold a slip (master I.7, III.6; session 12).
-  const CRIME_SCENE_UNDER = ['apollo-letter-1', 'apollo-letter-2', 'apollo-letter-3', 'apollo-letter-4'];
+  // The F01 crime scene picture (same picture and A/B/C labels) under Apollo's I.7, II.5 and IV.6 letters only,
+  // the ones that mention a scene detail, and the same on the evidence desk (master v1.7 §11.11).
+  const CRIME_SCENE_UNDER = ['apollo-letter-1', 'apollo-letter-2', 'apollo-letter-4'];
   function pictureImg(key, cls) {
     const raw = ART()[key];
     if (!raw) return null;
@@ -236,7 +234,7 @@
   }
   function portraitRow(doc, names) {
     if (PORTRAIT_TEMPLATES.indexOf(doc.template) < 0 || !names || !names[doc.speaker]) return null;
-    const img = pictureImg('portrait-' + doc.speaker);
+    const img = pictureImg(doc.portrait || ('portrait-' + doc.speaker));
     if (!img) return null;
     return h('div', { class: 'portrait-row' }, h('span', { class: 'portrait', 'aria-hidden': 'true' }, img),
       h('span', { class: 'portrait-name' }, names[doc.speaker]));

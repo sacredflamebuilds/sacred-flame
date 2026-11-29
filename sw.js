@@ -2,8 +2,8 @@
 // Case 001 service worker. Plan 4.2: whole file list cached in one
 // all-or-nothing step, cache first, page loads fall back to index.html,
 // a new version waits until the next launch.
-const BUILD = "M4-b0a3c28";
-const FILES = ["index.html", "tokens.css", "documents.css", "styles.css", "content.js", "art.js", "doc-render.js", "engine.js", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "atkinson-hyperlegible-latin-400-normal.woff2", "atkinson-hyperlegible-latin-700-normal.woff2", "cinzel-latin-400-normal.woff2", "cinzel-latin-700-normal.woff2", "illus-crime-scene.webp", "bg-olympus.webp", "picture-cheese.webp", "picture-envelopes.webp", "picture-feast.webp", "picture-garden-path.webp", "picture-hearth-doors.webp", "picture-morning-tea.webp", "picture-olympus-post.webp", "picture-provisions.webp", "picture-restoration.webp", "picture-strawberries.webp", "picture-visitor-permit.webp", "portrait-apollo.webp", "portrait-demeter.webp", "portrait-eris.webp", "portrait-hephaestus.webp", "portrait-hermes.webp", "portrait-hestia.webp", "portrait-iris.webp"];
+const BUILD = "M4-74fa20d";
+const FILES = ["index.html", "tokens.css", "documents.css", "styles.css", "content.js", "art.js", "doc-render.js", "engine.js", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "atkinson-hyperlegible-latin-400-normal.woff2", "atkinson-hyperlegible-latin-700-normal.woff2", "cinzel-latin-400-normal.woff2", "cinzel-latin-700-normal.woff2", "recap.html", "clip-i2-hestia-cold-hearth.mp4", "clip-i2-hestia-cold-hearth-poster.webp", "clip-ii3-eris-objects.mp4", "clip-ii3-eris-objects-poster.webp", "clip-iv1-hermes-remembered.mp4", "clip-iv1-hermes-remembered-poster.webp", "clip-v2-apollo-broadcast.mp4", "clip-v2-apollo-broadcast-poster.webp", "clip-v6-apollo-impossible.mp4", "clip-v6-apollo-impossible-poster.webp", "clip-v10-hestia-restored.mp4", "clip-v10-hestia-restored-poster.webp", "illus-crime-scene.webp", "bg-olympus.webp", "picture-cheese.webp", "picture-congrats-eris.webp", "picture-congrats-hephaestus.webp", "picture-congrats-hermes.webp", "picture-congrats-iris.webp", "picture-envelopes.webp", "picture-feast.webp", "picture-hearth-doors.webp", "picture-morning-tea.webp", "picture-olympus-post.webp", "picture-provisions.webp", "picture-strawberries.webp", "picture-visitor-permit.webp", "portrait-apollo.webp", "portrait-apollo-2.webp", "portrait-demeter.webp", "portrait-eris.webp", "portrait-hephaestus.webp", "portrait-hermes.webp", "portrait-hestia.webp", "portrait-iris.webp"];
 const PREFIX = 'case001-';
 const CACHE = PREFIX + BUILD;
 
@@ -52,6 +52,25 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
+// Video players ask for byte ranges. Answer them from the cached file (206), so the clips play
+// and replay offline (master v1.7 clips).
+async function rangeResponse(hit, header) {
+  const blob = await hit.blob();
+  const size = blob.size;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!m || (m[1] === '' && m[2] === '')) return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + size } });
+  let start, end;
+  if (m[1] === '') { start = Math.max(0, size - Number(m[2])); end = size - 1; }
+  else { start = Number(m[1]); end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1); }
+  if (start >= size || start > end) return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + size } });
+  return new Response(blob.slice(start, end + 1), { status: 206, statusText: 'Partial Content', headers: {
+    'Content-Type': hit.headers.get('Content-Type') || 'video/mp4', 'Content-Length': String(end - start + 1),
+    'Content-Range': 'bytes ' + start + '-' + end + '/' + size, 'Accept-Ranges': 'bytes' } });
+}
+
+// A page of the app's own (recap.html, in a frame) loads itself; any other page load gets index.html.
+const OWN_PAGES = FILES.filter((f) => /\.html$/.test(f) && f !== 'index.html').map(urlFor);
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -59,11 +78,14 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   event.respondWith((async () => {
     if (req.mode === 'navigate') {
-      const page = await caches.match(urlFor('index.html'), { cacheName: CACHE });
+      const own = OWN_PAGES.indexOf(url.origin + url.pathname) >= 0;
+      const page = await caches.match(own ? url.origin + url.pathname : urlFor('index.html'), { cacheName: CACHE });
       if (page) return page;
       return fetch(req);
     }
     const hit = await caches.match(req, { cacheName: CACHE, ignoreSearch: true });
+    const range = req.headers.get('range');
+    if (hit && range) return rangeResponse(hit, range);
     if (hit) return hit;
     return fetch(req);
   })());
