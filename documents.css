@@ -88,7 +88,7 @@
 .kv .k { font-weight: 700; }
 
 /* Attached lodgement record (F06) */
-.lodgement { margin: 1.2em 0 0; padding: 12px 14px; border: 2px solid var(--iris); border-radius: 6px; background: #f4f8fb; }
+.lodgement { margin: 1.2em 0 0; padding: 12px 14px; border: 2px solid var(--iris); border-radius: 6px; background: #fbeef0; }
 .lodgement-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .lodgement .emblem.small { width: 36px; height: 30px; display: block; }
 .lodgement .emblem.small svg { width: 100%; height: 100%; display: block; }

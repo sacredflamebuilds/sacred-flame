@@ -48,8 +48,8 @@
   /* Character tints: borders, mastheads and emblems only (plan 5.2) */
   --hestia: #b5563a;       /* terracotta */
   --hestia-ink: #7f3720;   /* masthead text on cream */
-  --iris: #6f9cc4;         /* pale postal blue */
-  --iris-ink: #1f4a72;
+  --iris: #d2202f;         /* Olympus Post red, phone and paper alike (v1.8; was pale blue #6f9cc4). Hue 355, Hestia's terracotta 14: colour difference 30 */
+  --iris-ink: #9e1420;     /* 7.4:1 on cream (was #1f4a72) */
   --apollo: #b99a54;       /* ivory and gold */
   --apollo-ink: #6b5a2e;
   --apollo-dark: #2a2015;  /* burnished presentation after the reveal */

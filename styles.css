@@ -137,6 +137,9 @@ button.show-destination { min-height: 56px; font-size: var(--step-1, 1.15rem); m
 .options { display: flex; flex-direction: column; gap: 10px; }
 .option { text-align: left; width: 100%; background: var(--cream); color: var(--ink); border-color: var(--bronze); }
 .option.chosen { outline: 3px solid var(--gold-light); font-weight: 700; }
+/* Answer buttons on III.3, IV.4 and IV.8 are gold (primary), like Next. The chosen one gets a cream ring. */
+.option.primary { background: var(--gold-light); color: var(--navy); border-color: var(--gold-light); font-weight: 700; }
+.option.primary.chosen { outline: 3px solid var(--cream); outline-offset: 3px; }
 .option:disabled { opacity: 1; }
 .yesno button { flex: 1; }
 .row { display: flex; flex-wrap: wrap; gap: var(--gap); }
@@ -200,8 +203,11 @@ button.show-destination { min-height: 56px; font-size: var(--step-1, 1.15rem); m
 .treasury-mark svg { width: 100%; height: 100%; display: block; }
 
 /* Evidence desk (plan 5.5): F01's findings pinned in a strip that folds away, letters below */
-.pinned { position: sticky; top: 49px; z-index: 1; background: var(--navy-2); border: 2px solid var(--gold); border-radius: var(--radius-doc); margin: 0 0 14px; max-height: 38vh; overflow: auto; }
-.pinned > summary { padding: 10px 14px; min-height: 48px; color: var(--gold-light); font-weight: 700; cursor: pointer; }
+/* Master v1.8 fix: sticks under the measured top bar (--topbar-h, set by app.js), starts folded, and when open keeps
+   its fold-away bar visible at the top of the strip and leaves most of the screen for the letters. */
+.pinned { position: sticky; top: var(--topbar-h, 65px); z-index: 1; background: var(--navy-2); border: 2px solid var(--gold); border-radius: var(--radius-doc); margin: 0 0 14px; max-height: 30vh; overflow: auto; }
+.pinned > summary { position: sticky; top: 0; z-index: 1; background: var(--navy-2); padding: 10px 14px; min-height: 48px; color: var(--gold-light); font-weight: 700; cursor: pointer; }
+.desk-letter { scroll-margin-top: calc(var(--topbar-h, 65px) + var(--pinned-h, 52px) + 12px); }
 .pinned .doc { margin: 0 8px 8px; }
 .desk-letter { margin: 0 0 18px; display: flex; flex-direction: column; gap: 8px; }
 .desk-letter .note label { color: var(--gold-light); }
@@ -344,3 +350,5 @@ details.story-note p { margin: 0; padding: 10px 14px 12px; }
 .my-notes-box textarea { width: 100%; box-sizing: border-box; }
 /* Eris leaps up (II.3) and Apollo raises his fist (V.6) near the top edge: these two crop from the top instead. */
 .clip-video[data-clip="II3-eris-objects"], .clip-video[data-clip="V6-apollo-impossible"] { object-position: 50% 0%; }
+/* Master v1.8: these five lose hair or the V.8 spark bursts at 35%, so they crop 20% from the top (Session 25, every half-second checked). */
+.clip-video[data-clip="II2-demeter-bread"], .clip-video[data-clip="III1-hephaestus-chocolate"], .clip-video[data-clip="V7-hephaestus-congrats"], .clip-video[data-clip="V7-iris-congrats"], .clip-video[data-clip="V8-hestia-farewell"] { object-position: 50% 20%; }

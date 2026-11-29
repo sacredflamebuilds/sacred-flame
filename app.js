@@ -3,8 +3,8 @@
 // (story text from the master, interface wording from interface.json). Documents render through
 // doc-render.js, the same templates as the printed pack.
 (function () {
-  const BUILD = "M4-74fa20d";
-  const FILES = ["index.html", "tokens.css", "documents.css", "styles.css", "content.js", "art.js", "doc-render.js", "engine.js", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "atkinson-hyperlegible-latin-400-normal.woff2", "atkinson-hyperlegible-latin-700-normal.woff2", "cinzel-latin-400-normal.woff2", "cinzel-latin-700-normal.woff2", "recap.html", "clip-i2-hestia-cold-hearth.mp4", "clip-i2-hestia-cold-hearth-poster.webp", "clip-ii3-eris-objects.mp4", "clip-ii3-eris-objects-poster.webp", "clip-iv1-hermes-remembered.mp4", "clip-iv1-hermes-remembered-poster.webp", "clip-v2-apollo-broadcast.mp4", "clip-v2-apollo-broadcast-poster.webp", "clip-v6-apollo-impossible.mp4", "clip-v6-apollo-impossible-poster.webp", "clip-v10-hestia-restored.mp4", "clip-v10-hestia-restored-poster.webp", "illus-crime-scene.webp", "bg-olympus.webp", "picture-cheese.webp", "picture-congrats-eris.webp", "picture-congrats-hephaestus.webp", "picture-congrats-hermes.webp", "picture-congrats-iris.webp", "picture-envelopes.webp", "picture-feast.webp", "picture-hearth-doors.webp", "picture-morning-tea.webp", "picture-olympus-post.webp", "picture-provisions.webp", "picture-strawberries.webp", "picture-visitor-permit.webp", "portrait-apollo.webp", "portrait-apollo-2.webp", "portrait-demeter.webp", "portrait-eris.webp", "portrait-hephaestus.webp", "portrait-hermes.webp", "portrait-hestia.webp", "portrait-iris.webp"];
+  const BUILD = "M4-8f4de0d";
+  const FILES = ["index.html", "tokens.css", "documents.css", "styles.css", "content.js", "art.js", "doc-render.js", "engine.js", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "atkinson-hyperlegible-latin-400-normal.woff2", "atkinson-hyperlegible-latin-700-normal.woff2", "cinzel-latin-400-normal.woff2", "cinzel-latin-700-normal.woff2", "recap.html", "clip-i2-hestia-cold-hearth.mp4", "clip-i2-hestia-cold-hearth-poster.webp", "clip-ii3-eris-objects.mp4", "clip-ii3-eris-objects-poster.webp", "clip-iv1-hermes-remembered.mp4", "clip-iv1-hermes-remembered-poster.webp", "clip-v2-apollo-broadcast.mp4", "clip-v2-apollo-broadcast-poster.webp", "clip-v6-apollo-impossible.mp4", "clip-v6-apollo-impossible-poster.webp", "clip-v10-hestia-restored.mp4", "clip-v10-hestia-restored-poster.webp", "clip-i8-dionysus-strawberries.mp4", "clip-i8-dionysus-strawberries-poster.webp", "clip-ii2-demeter-bread.mp4", "clip-ii2-demeter-bread-poster.webp", "clip-iii1-hephaestus-chocolate.mp4", "clip-iii1-hephaestus-chocolate-poster.webp", "clip-iii5-hephaestus-yes-no-no.mp4", "clip-iii5-hephaestus-yes-no-no-poster.webp", "clip-iv2-eris-cheese.mp4", "clip-iv2-eris-cheese-poster.webp", "clip-iv9-iris-post-office.mp4", "clip-iv9-iris-post-office-poster.webp", "clip-v7-eris-congrats.mp4", "clip-v7-eris-congrats-poster.webp", "clip-v7-hermes-congrats.mp4", "clip-v7-hermes-congrats-poster.webp", "clip-v7-hephaestus-congrats.mp4", "clip-v7-hephaestus-congrats-poster.webp", "clip-v7-iris-congrats.mp4", "clip-v7-iris-congrats-poster.webp", "clip-v8-hestia-farewell.mp4", "clip-v8-hestia-farewell-poster.webp", "illus-crime-scene.webp", "bg-olympus.webp", "picture-cheese.webp", "picture-envelopes.webp", "picture-feast.webp", "picture-hearth-doors.webp", "picture-morning-tea.webp", "picture-olympus-post.webp", "picture-provisions.webp", "picture-strawberries.webp", "picture-visitor-permit.webp", "portrait-apollo.webp", "portrait-apollo-2.webp", "portrait-demeter.webp", "portrait-eris.webp", "portrait-hephaestus.webp", "portrait-hermes.webp", "portrait-hestia.webp", "portrait-iris.webp"];
   const CACHE = 'case001-' + BUILD;
   const C = window.CASE_CONTENT;
   const T = C.interface;
@@ -282,6 +282,8 @@
   function render() {
     document.documentElement.className = 'size-' + ((state.preferences && state.preferences.textSize) || 'medium');
     if (ui.mode !== 'case') stopClips();
+    // Parent controls redraw when the offline check finishes; keep any fold the parent has opened open (Session 25).
+    const keepOpen = ui.mode === 'parent' ? Array.from(root.querySelectorAll('details[open] > summary')).map((x) => x.textContent) : [];
     root.textContent = '';
     let key;
     if (!lock || !lock.setupComplete) { renderSetup(); key = 'setup-' + ui.setupStep; }
@@ -294,6 +296,8 @@
     else if (ui.mode === 'feast' && E.feastAvailable(state)) { renderFeast(); key = 'feast'; }
     else if (ui.mode === 'desk' && E.deskAvailable(state)) { renderDesk(); key = 'desk'; }
     else { ui.mode = 'case'; key = renderCase(); }
+    if (key === 'parent' && lastScreenKey === 'parent' && keepOpen.length)
+      root.querySelectorAll('details > summary').forEach((x) => { if (keepOpen.indexOf(x.textContent) >= 0) x.parentNode.open = true; });
     if (key !== lastScreenKey) {
       lastScreenKey = key;
       ui.shownAt = Date.now();
@@ -302,6 +306,25 @@
       window.scrollTo(0, 0);
     }
     if (!history.state || history.state.case001 !== 'top') history.pushState({ case001: 'top' }, '');
+    syncBars();
+  }
+  // Evidence desk fix (master v1.8 §11.12): the pinned crime scene strip sticks directly under the real top bar,
+  // whatever its height on the phone or at large text, and each letter scrolls to just below the strip.
+  let barObserver = null;
+  function syncBars() {
+    const set = () => {
+      const tb = root.querySelector('.topbar');
+      const pin = root.querySelector('.pinned');
+      const rs = document.documentElement.style;
+      rs.setProperty('--topbar-h', (tb ? Math.ceil(tb.getBoundingClientRect().height) : 0) + 'px');
+      rs.setProperty('--pinned-h', (pin ? Math.ceil(pin.getBoundingClientRect().height) : 0) + 'px');
+    };
+    set();
+    if (barObserver) barObserver.disconnect();
+    if (typeof ResizeObserver !== 'undefined') {
+      barObserver = new ResizeObserver(set);
+      root.querySelectorAll('.topbar, .pinned').forEach((el) => barObserver.observe(el));
+    }
   }
 
   function renderStandby() {
@@ -363,8 +386,9 @@
     return h('section', { class: 'choice' },
       (ref || []).map((d) => h('details', { class: 'fold' }, h('summary', null, d.archiveTitle), docEl(d, { context: 'case' }))),
       textCard(card.id + '-prompt', p.prompt),
+      // Answer buttons in the same gold as Next, all alike (Session 22 follow-ups).
       h('div', { class: 'options' }, p.options.map((o) => h('button', {
-        type: 'button', class: 'option' + (ps.status === 'solved' && o.id === p.answer ? ' chosen' : ''), disabled: !open,
+        type: 'button', class: 'option primary' + (ps.status === 'solved' && o.id === p.answer ? ' chosen' : ''), disabled: !open,
         on: { click: () => act((s) => E.choose(s, card.id, o.id), { noSettle: true }) }
       }, o.text))));
   }
@@ -381,8 +405,9 @@
     if (showTl) box.appendChild(D.timelineSvg(p.timeline, T.art.timeline));
     else box.appendChild(btn(T.buttons.timeline, () => { ui.timeline = true; render(); }));
     if (open) box.appendChild(h('div', { class: 'row yesno' },
-      btn(T.buttons.yes, () => act((s) => E.choose(s, card.id, 'yes'), { noSettle: true })),
-      btn(T.buttons.no, () => act((s) => E.choose(s, card.id, 'no'), { noSettle: true }))));
+      // Both in the same gold as Next (Session 22 follow-ups): the answer stands out, and gives nothing away.
+      btn(T.buttons.yes, () => act((s) => E.choose(s, card.id, 'yes'), { noSettle: true }), { class: 'primary answer' }),
+      btn(T.buttons.no, () => act((s) => E.choose(s, card.id, 'no'), { noSettle: true }), { class: 'primary answer' })));
     return box;
   }
   function mapPuzzle(card, live) {
@@ -397,8 +422,9 @@
       fig.classList.add('is-live');
     }
     return h('section', { class: 'map-puzzle' }, fig,
+      // Answer buttons in the same gold as Next, all alike (Session 22 follow-ups).
       h('div', { class: 'options' }, p.options.map((o) => h('button', {
-        type: 'button', class: 'option' + (ps.status === 'solved' && o.id === p.answer ? ' chosen' : ''), disabled: !open,
+        type: 'button', class: 'option primary' + (ps.status === 'solved' && o.id === p.answer ? ' chosen' : ''), disabled: !open,
         on: { click: () => act((s) => E.choose(s, card.id, o.id), { noSettle: true }) }
       }, o.text))));
   }
@@ -443,7 +469,8 @@
     const reveal = !!(card.stamp && live && firstShow && fromTap() && !reducedMotion());
     let held = null;
     if (card.stamp) parts.push(h('div', { class: 'case-solved' + (reveal ? ' is-new' : ''), role: 'status' }, h('span', null, T.labels.caseSolved)));
-    if (card.clip) {
+    // On a green screen the stop's one clip is placed by renderCase at the top of the screen (master v1.8).
+    if (card.clip && !opts.skipClip) {
       const autoplay = live && firstShow && fromTap();
       parts.push(clipBlock(card, autoplay, reveal ? () => { if (held) { held.classList.remove('is-held'); held.classList.add('shake'); } } : null));
     }
@@ -465,7 +492,7 @@
       parts.push(h('div', { class: 'cue big', role: 'status' }, h('p', null, T.paperCues[card.paperCue])));
     } else if (card.doc) {
       const d = docsById[card.doc];
-      const el = docEl(Object.assign({}, d, { essential: card.essential }), { context: 'case', noPicture: !!opts.joined });
+      const el = docEl(Object.assign({}, d, { essential: card.essential }), { context: 'case', noPicture: !!(opts.joined || opts.noPicture) });
       if (card.stamp && reveal) { el.classList.add('is-held'); held = el; }
       parts.push(el);
     } else if (card.destination) {
@@ -531,15 +558,21 @@
     const forward = () => { if (Date.now() - ui.shownAt < SETTLE_MS) return; ui.back--; render(); };
     const onNext = live ? () => act((s) => E.next(s, id)) : forward;
     const destination = live && E.isDestinationSolved(state, card) && !state.insert && E.canAdvance(state);
-    const body = cardBody(card, live, card.buttonFrom ? onNext : null, { onDestination: destination ? onNext : null });
-    body.setAttribute('data-card', id);
     // A card that sends the family to a real stop: its own colour and a map pin (session 11 item 1).
     const stop = E.isStopCard(state, id);
+    const joinedIds = stop ? E.joinedCards(state, id) : [];
+    // Master v1.8: a green screen opens with its clip, which replaces the stop's picture (one image per screen).
+    // The clip comes from whichever card of the stop carries it; Iris's IV.9 clip goes when her notice is skipped.
+    const stopClipCard = stop ? joinedIds.concat([id]).map((cid) => E.cardFor(cid)).find((c) => c && c.clip) : null;
+    const body = cardBody(card, live, card.buttonFrom ? onNext : null,
+      { onDestination: destination ? onNext : null, skipClip: !!stop, noPicture: !!stopClipCard });
+    body.setAttribute('data-card', id);
     if (stop) {
       // Every card of the stop shows on this one green screen, in order, above the stop card (master v1.6).
       // Joined cards are read only here; the stop's own picture is the only picture.
-      const joined = E.joinedCards(state, id).map((jid) => cardBody(E.cardFor(jid), false, null, { joined: true }));
+      const joined = joinedIds.map((jid) => cardBody(E.cardFor(jid), false, null, { joined: true, skipClip: true }));
       joined.reverse().forEach((jb) => { while (jb.lastChild) body.insertBefore(jb.lastChild, body.firstChild); });
+      if (stopClipCard) body.insertBefore(clipBlock(stopClipCard, live && firstShow && fromTap()), body.firstChild);
       body.classList.add('is-stop');
       body.insertBefore(h('div', { class: 'stop-pin', 'aria-hidden': 'true', html: PIN_ICON }), body.firstChild);
     }
@@ -683,7 +716,8 @@
     const f01 = docsById['f01-report'];
     // Plan 5.5: the three findings and the confidentiality sentence, as F01 states them.
     const part = f01.md.split(/\n[ \t]*\n/).filter((b) => /^Unusual findings:|^[ABC]\. /.test(b) || /^\*\*I have not told/.test(b)).join('\n\n');
-    const det = h('details', { class: 'pinned', open: ui.pinnedOpen !== false },
+    // Starts folded to one line (master v1.8 desk fix); Leo opens it when he wants the findings.
+    const det = h('details', { class: 'pinned', open: ui.pinnedOpen === true },
       h('summary', null, f01.archiveTitle),
       D.renderDocument({ id: 'f01-pinned', template: 'bureau-report', md: part, essential: true }, {}));
     det.addEventListener('toggle', () => { ui.pinnedOpen = det.open; });
